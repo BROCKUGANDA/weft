@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Suspense, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Glyph } from '@/components/glyph/Glyph';
@@ -10,7 +10,7 @@ import { useSession, oidcAuthorizationUrl } from '@/lib/auth/session-context';
 import { isBackendUnavailable, isApiError } from '@/lib/api/client';
 import { captureError } from '@/lib/telemetry';
 
-export default function SignInPage() {
+function SignInForm() {
   const { signIn } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -126,5 +126,14 @@ export default function SignInPage() {
         .
       </p>
     </div>
+  );
+}
+
+/** Suspense boundary keeps useSearchParams compatible with static prerendering. */
+export default function SignInPage() {
+  return (
+    <Suspense fallback={<div className="type-body text-text-secondary">Loading sign-in…</div>}>
+      <SignInForm />
+    </Suspense>
   );
 }

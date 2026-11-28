@@ -76,8 +76,9 @@ scene generation, APK build and emulator install.
 
 ## Honesty statement — verification status
 
-Verified in the authoring environment: a production `tsc` build of the shared
-packages and the Core API, followed by a live HTTP smoke test of the built server
+Verified in the authoring environment: production builds of the shared packages,
+the Core API and WEFT Studio (`npm run build`), followed by a live HTTP smoke test
+of the built server
 (dev sign-in → organization → workspace → mission with conservative defaults);
 all shared package tests, 19 Core API tests,
 26 workflow-engine tests, 8 gateway tests, 13 connector-runtime tests, 8 evaluation

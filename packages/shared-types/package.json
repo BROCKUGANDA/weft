@@ -3,28 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
     ".": {
-      "types": "./src/index.ts",
-      "default": "./dist/index.js"
+      "default": "./dist/index.js",
+      "types": "./src/index.ts"
     },
     "./ids": {
-      "types": "./src/ids.ts",
-      "default": "./dist/ids.js"
+      "default": "./dist/ids.js",
+      "types": "./src/ids.ts"
     },
     "./workflow": {
-      "types": "./src/workflow.ts",
-      "default": "./dist/workflow.js"
+      "default": "./dist/workflow.js",
+      "types": "./src/workflow.ts"
     },
     "./agents": {
-      "types": "./src/agents.ts",
-      "default": "./dist/agents.js"
+      "default": "./dist/agents.js",
+      "types": "./src/agents.ts"
     },
     "./*": {
-      "types": "./src/*.ts",
-      "default": "./dist/*.js"
+      "default": "./dist/*.js",
+      "types": "./src/*.ts"
     }
   },
   "scripts": {
