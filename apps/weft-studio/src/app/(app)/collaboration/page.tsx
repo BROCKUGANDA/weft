@@ -40,7 +40,7 @@ export default function CollaborationPage() {
             <Input
               label="Session id"
               value={draftId}
-              onChange={setDraftId}
+              onChange={(event) => setDraftId(event.target.value)}
               placeholder="collab_…"
               hint="Paste a session id a teammate shared, or open one from a workflow review."
             />

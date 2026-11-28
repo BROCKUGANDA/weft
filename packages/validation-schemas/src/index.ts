@@ -58,7 +58,8 @@ export const orgRoleSchema = z.enum(['owner', 'admin', 'operator', 'reviewer', '
 
 // ------------------------------------------------------------------ missions
 
-export const missionSpecSchema = z
+/** Base shape, exported so PATCH endpoints can derive a safe partial schema. */
+export const missionSpecBaseSchema = z
   .object({
     objective: z.string().min(12, 'Objective must be at least 12 characters').max(4000),
     desiredOutputs: z.array(z.string().min(1)).min(1).max(10),
@@ -82,23 +83,24 @@ export const missionSpecSchema = z
       .default({ required: false, requiredApprovals: 1, roles: [] }),
     executionMode: runModeSchema.default('simulation'),
     workspaceId: workspaceIdSchema,
-  })
-  .superRefine((value, ctx) => {
-    if (value.approvalRequirements.required && value.approvalRequirements.roles.length === 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['approvalRequirements', 'roles'],
-        message: 'Approval roles are required when approval is enabled',
-      });
-    }
-    if (value.riskProfile === 'high' && value.executionMode === 'authorized') {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['executionMode'],
-        message: 'High-risk missions may not start directly in authorized mode',
-      });
-    }
   });
+
+export const missionSpecSchema = missionSpecBaseSchema.superRefine((value, ctx) => {
+  if (value.approvalRequirements.required && value.approvalRequirements.roles.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['approvalRequirements', 'roles'],
+      message: 'Approval roles are required when approval is enabled',
+    });
+  }
+  if (value.riskProfile === 'high' && value.executionMode === 'authorized') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['executionMode'],
+      message: 'High-risk missions may not start directly in authorized mode',
+    });
+  }
+});
 
 export type MissionSpecInput = z.infer<typeof missionSpecSchema>;
 
@@ -319,6 +321,7 @@ export const saveWorkflowSchema = z.object({
 // ---------------------------------------------------------------- connectors
 
 export const connectConnectorSchema = z.object({
+  workspaceId: workspaceIdSchema,
   provider: z.string().min(2).max(64),
   displayName: z.string().min(1).max(120),
   category: z.enum(['developer_tools', 'communication', 'data', 'research', 'model_provider']),

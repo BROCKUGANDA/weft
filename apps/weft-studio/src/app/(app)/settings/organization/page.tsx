@@ -60,7 +60,7 @@ export default function OrganizationSettingsPage() {
                   <Input
                     label="Name"
                     value={name ?? org.name}
-                    onChange={(v) => setName(v)}
+                    onChange={(event) => setName(event.target.value)}
                     disabled={!can('admin')}
                   />
                   <Button

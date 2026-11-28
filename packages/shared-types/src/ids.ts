@@ -49,8 +49,17 @@ export const ID_PREFIXES = {
 
 export type IdPrefix = (typeof ID_PREFIXES)[keyof typeof ID_PREFIXES];
 
-/** `agt_01J8...` style identifier. */
-export type Branded<K extends string, B extends string> = string & { readonly __brand: `${K}:${B}` };
+/**
+ * Identifiers are validated at runtime (see `@weft/validation-schemas`), while
+ * the compile-time brand is deliberately *optional*: database rows, JSON
+ * clients and migration scripts legitimately carry plain strings, and forcing
+ * a hard nominal cast on every boundary would push unsafe casts into the very
+ * layers that need runtime validation most. The optional brand still gives
+ * editors and documentation the nominal name (`AgentId`, `WorkflowRunId`, …).
+ */
+export type Branded<K extends string, B extends string> = string & {
+  readonly __brand?: `${K}:${B}`;
+};
 
 export type OrganizationId = Branded<'OrganizationId', 'org'>;
 export type WorkspaceId = Branded<'WorkspaceId', 'wsp'>;

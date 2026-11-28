@@ -117,11 +117,13 @@ export function validateConnection(
   }
 
   const allowed = SOURCE_COMPATIBILITY[sourceKind];
-  if (allowed && !allowed.includes(targetKind)) {
+  // Error edges deliberately bypass the data-flow compatibility table: they
+  // carry a failure, not a payload, and must reach the exception handler.
+  if (proposal.type !== 'error' && targetKind !== 'exception_handler' && allowed && !allowed.includes(targetKind)) {
     return {
       ok: false,
       code: 'INCOMPATIBLE_KINDS',
-      reason: `${capitalize(SOURCE_KIND_LABEL[sourceKind] ?? `${label(sourceKind)} nodes`)} cannot feed ${TARGET_KIND_LABEL[targetKind] ?? `${label(targetKind)} nodes`}: this edge would express a dependency the runtime cannot honor.`,
+      reason: `${SOURCE_KIND_LABEL[sourceKind] ?? `${label(sourceKind)} nodes`} cannot feed ${TARGET_KIND_LABEL[targetKind] ?? `${label(targetKind)} nodes`}: this edge would express a dependency the runtime cannot honor.`,
     };
   }
 

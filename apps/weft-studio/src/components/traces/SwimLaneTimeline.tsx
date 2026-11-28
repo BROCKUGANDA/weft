@@ -67,7 +67,7 @@ export function SwimLaneTimeline({
         <svg
           width="100%"
           height={HEIGHT}
-          minWidth={820}
+          style={{ minWidth: 820 }}
           role="img"
           aria-label="Trace swim-lane timeline"
         >

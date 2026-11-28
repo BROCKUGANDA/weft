@@ -11,7 +11,6 @@ import { DataBoundary, queryState } from '@/components/ui/DataBoundary';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useAgentTemplates, useConnectorCatalog } from '@/lib/api/queries';
 import { useListControls } from '@/lib/use-list-controls';
-import { SearchInput } from '@/components/ui/Pagination';
 import { titleCase } from '@/lib/format';
 
 export default function MarketplacePage() {

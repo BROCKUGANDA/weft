@@ -71,11 +71,11 @@ export class BackendUnavailableError extends Error {
   }
 }
 
-export function isBackendUnavailable(error: unknown): boolean {
+export function isBackendUnavailable(error: unknown): error is BackendUnavailableError {
   return error instanceof BackendUnavailableError;
 }
 
-export function isApiError(error: unknown): boolean {
+export function isApiError(error: unknown): error is WeftApiError {
   return error instanceof WeftApiError;
 }
 

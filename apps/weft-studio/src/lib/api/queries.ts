@@ -105,14 +105,14 @@ export function useHealth(): UseQueryResult<Health> {
 
 // ---------------------------------------------------------------- organizations
 
-export function useOrganizations() {
+export function useOrganizations(): UseQueryResult<PageOf<Organization>> {
   return useQuery({
     queryKey: ['organizations'],
     queryFn: () => apiPage<Organization>(routes.organizations.list()),
   });
 }
 
-export function useMembers(orgId: string | undefined) {
+export function useMembers(orgId: string | undefined): UseQueryResult<PageOf<Membership>> {
   return useQuery({
     queryKey: ['organizations', orgId, 'members'],
     queryFn: () => apiPage<Membership>(routes.organizations.members(orgId!)),
@@ -122,14 +122,14 @@ export function useMembers(orgId: string | undefined) {
 
 // ---------------------------------------------------------------- workspaces
 
-export function useWorkspaces() {
+export function useWorkspaces(): UseQueryResult<PageOf<{ id: string; name: string; description: string; createdAt: string; createdBy: string }>> {
   return useQuery({
     queryKey: ['workspaces'],
     queryFn: () => apiPage<{ id: string; name: string; description: string; createdAt: string; createdBy: string }>(routes.workspaces.list()),
   });
 }
 
-export function useWorkspace(workspaceId: string | undefined) {
+export function useWorkspace(workspaceId: string | undefined): UseQueryResult<{ id: string; name: string; description: string; createdAt: string; createdBy: string }> {
   return useQuery({
     queryKey: ['workspaces', workspaceId],
     queryFn: () => apiData<{ id: string; name: string; description: string; createdAt: string; createdBy: string }>(routes.workspaces.get(workspaceId!)),
@@ -139,14 +139,14 @@ export function useWorkspace(workspaceId: string | undefined) {
 
 // ---------------------------------------------------------------- missions
 
-export function useMissions() {
+export function useMissions(): UseQueryResult<PageOf<MissionSpec>> {
   return useQuery({
     queryKey: ['missions'],
     queryFn: () => apiPage<MissionSpec>(routes.missions.list()),
   });
 }
 
-export function useMission(missionId: string | undefined) {
+export function useMission(missionId: string | undefined): UseQueryResult<MissionSpec> {
   return useQuery({
     queryKey: ['missions', missionId],
     queryFn: () => apiData<MissionSpec>(routes.missions.get(missionId!)),
@@ -154,7 +154,14 @@ export function useMission(missionId: string | undefined) {
   });
 }
 
-export function useMissionPlanProgress(missionId: string | undefined, active: boolean) {
+export function useMissionPlanProgress(missionId: string | undefined, active: boolean): UseQueryResult<{
+        missionVersionId: string;
+        stage: string;
+        stageIndex: number;
+        stageCount: number;
+        message?: string;
+        updatedAt: string;
+      }> {
   return useQuery({
     queryKey: ['missions', missionId, 'plan'],
     queryFn: () =>
@@ -168,14 +175,14 @@ export function useMissionPlanProgress(missionId: string | undefined, active: bo
       }>(routes.missions.planProgress(missionId!)),
     enabled: Boolean(missionId) && active,
     // Poll only while planning is in flight; stage order — never percentages.
-    refetchInterval: (query) => {
+    refetchInterval: (query: { state: { data?: { stageIndex?: number } | undefined } }) => {
       const stageIndex = query.state.data?.stageIndex ?? 0;
       return stageIndex >= 6 ? false : 2_000;
     },
   });
 }
 
-export function useMissionTemplates() {
+export function useMissionTemplates(): UseQueryResult<PageOf<MissionTemplateShape>> {
   return useQuery({
     queryKey: ['missions', 'templates'],
     queryFn: () => apiPage<MissionTemplateShape>(routes.missions.templates()),
@@ -184,11 +191,11 @@ export function useMissionTemplates() {
 
 // ---------------------------------------------------------------- agents
 
-export function useAgents() {
+export function useAgents(): UseQueryResult<PageOf<Agent>> {
   return useQuery({ queryKey: ['agents'], queryFn: () => apiPage<Agent>(routes.agents.list()) });
 }
 
-export function useAgent(agentId: string | undefined) {
+export function useAgent(agentId: string | undefined): UseQueryResult<Agent> {
   return useQuery({
     queryKey: ['agents', agentId],
     queryFn: () => apiData<Agent>(routes.agents.get(agentId!)),
@@ -196,7 +203,7 @@ export function useAgent(agentId: string | undefined) {
   });
 }
 
-export function useAgentVersions(agentId: string | undefined) {
+export function useAgentVersions(agentId: string | undefined): UseQueryResult<PageOf<AgentVersion>> {
   return useQuery({
     queryKey: ['agents', agentId, 'versions'],
     queryFn: () => apiPage<AgentVersion>(routes.agents.versions(agentId!)),
@@ -204,7 +211,15 @@ export function useAgentVersions(agentId: string | undefined) {
   });
 }
 
-export function useAgentMetrics(agentId: string | undefined) {
+export function useAgentMetrics(agentId: string | undefined): UseQueryResult<{
+        runs: number;
+        successRate: number;
+        averageLatencyMs: number;
+        averageCostUsd: number;
+        retryRate: number;
+        tokenUsage: { prompt: number; completion: number; total: number };
+        lastEvaluatedAt?: string;
+      }> {
   return useQuery({
     queryKey: ['agents', agentId, 'metrics'],
     queryFn: () =>
@@ -221,7 +236,15 @@ export function useAgentMetrics(agentId: string | undefined) {
   });
 }
 
-export function useAgentTemplates() {
+export function useAgentTemplates(): UseQueryResult<PageOf<{
+        id: string;
+        name: string;
+        role: string;
+        description: string;
+        published: boolean;
+        author: string;
+        version: number;
+      }>> {
   return useQuery({
     queryKey: ['agents', 'templates'],
     queryFn: () =>
@@ -232,20 +255,21 @@ export function useAgentTemplates() {
         description: string;
         published: boolean;
         author: string;
+        version: number;
       }>(routes.agents.templates()),
   });
 }
 
 // ---------------------------------------------------------------- workflows
 
-export function useWorkflows() {
+export function useWorkflows(): UseQueryResult<PageOf<WorkflowDefinitionSummary>> {
   return useQuery({
     queryKey: ['workflows'],
     queryFn: () => apiPage<WorkflowDefinitionSummary>(routes.workflows.list()),
   });
 }
 
-export function useWorkflow(workflowId: string | undefined) {
+export function useWorkflow(workflowId: string | undefined): UseQueryResult<WorkflowDefinitionSummary> {
   return useQuery({
     queryKey: ['workflows', workflowId],
     queryFn: () => apiData<WorkflowDefinitionSummary>(routes.workflows.get(workflowId!)),
@@ -253,7 +277,7 @@ export function useWorkflow(workflowId: string | undefined) {
   });
 }
 
-export function useWorkflowVersions(workflowId: string | undefined) {
+export function useWorkflowVersions(workflowId: string | undefined): UseQueryResult<PageOf<WorkflowVersion>> {
   return useQuery({
     queryKey: ['workflows', workflowId, 'versions'],
     queryFn: () => apiPage<WorkflowVersion>(routes.workflows.versions(workflowId!)),
@@ -262,7 +286,7 @@ export function useWorkflowVersions(workflowId: string | undefined) {
 }
 
 /** Loads one workflow version with its graph. */
-export function useWorkflowVersion(workflowVersionId: string | undefined) {
+export function useWorkflowVersion(workflowVersionId: string | undefined): UseQueryResult<WorkflowVersion> {
   return useQuery({
     queryKey: ['workflow-versions', workflowVersionId],
     queryFn: () => apiData<WorkflowVersion>(routes.workflows.getVersion(workflowVersionId!)),
@@ -272,14 +296,14 @@ export function useWorkflowVersion(workflowVersionId: string | undefined) {
 
 // ---------------------------------------------------------------- connectors
 
-export function useConnectors() {
+export function useConnectors(): UseQueryResult<PageOf<ConnectorInstance>> {
   return useQuery({
     queryKey: ['connectors'],
     queryFn: () => apiPage<ConnectorInstance>(routes.connectors.list()),
   });
 }
 
-export function useConnectorCatalog() {
+export function useConnectorCatalog(): UseQueryResult<PageOf<ConnectorCatalogEntry>> {
   return useQuery({
     queryKey: ['connectors', 'catalog'],
     queryFn: () => apiPage<ConnectorCatalogEntry>(routes.connectors.catalog()),
@@ -288,14 +312,14 @@ export function useConnectorCatalog() {
 
 // ---------------------------------------------------------------- context
 
-export function useContextSources() {
+export function useContextSources(): UseQueryResult<PageOf<ContextSource>> {
   return useQuery({
     queryKey: ['context', 'sources'],
     queryFn: () => apiPage<ContextSource>(routes.context.sources()),
   });
 }
 
-export function useContextDocuments(sourceId: string | undefined) {
+export function useContextDocuments(sourceId: string | undefined): UseQueryResult<PageOf<ContextDocument>> {
   return useQuery({
     queryKey: ['context', 'sources', sourceId, 'documents'],
     queryFn: () => apiPage<ContextDocument>(routes.context.documents(sourceId!)),
@@ -305,16 +329,16 @@ export function useContextDocuments(sourceId: string | undefined) {
 
 // ---------------------------------------------------------------- runs
 
-export function useRuns() {
+export function useRuns(): UseQueryResult<PageOf<WorkflowRun>> {
   return useQuery({ queryKey: ['runs'], queryFn: () => apiPage<WorkflowRun>(routes.runs.list()) });
 }
 
-export function useRun(runId: string | undefined) {
+export function useRun(runId: string | undefined): UseQueryResult<WorkflowRun> {
   return useQuery({
     queryKey: ['runs', runId],
     queryFn: () => apiData<WorkflowRun>(routes.runs.get(runId!)),
     enabled: Boolean(runId),
-    refetchInterval: (query) => {
+    refetchInterval: (query: { state: { data?: { state?: string } | undefined } }) => {
       const state = query.state.data?.state;
       const terminal = state && ['completed', 'failed', 'cancelled', 'expired'].includes(state);
       return terminal ? false : 5_000;
@@ -322,7 +346,7 @@ export function useRun(runId: string | undefined) {
   });
 }
 
-export function useRunEvents(runId: string | undefined, active: boolean) {
+export function useRunEvents(runId: string | undefined, active: boolean): UseQueryResult<PageOf<EventEnvelope>> {
   return useQuery({
     queryKey: ['runs', runId, 'events'],
     queryFn: () => apiPage<EventEnvelope>(routes.runs.events(runId!)),
@@ -331,7 +355,7 @@ export function useRunEvents(runId: string | undefined, active: boolean) {
   });
 }
 
-export function useRunAgentRuns(runId: string | undefined) {
+export function useRunAgentRuns(runId: string | undefined): UseQueryResult<PageOf<AgentRun>> {
   return useQuery({
     queryKey: ['runs', runId, 'agents'],
     queryFn: () => apiPage<AgentRun>(routes.runs.agents(runId!)),
@@ -339,7 +363,7 @@ export function useRunAgentRuns(runId: string | undefined) {
   });
 }
 
-export function useRunToolRuns(runId: string | undefined) {
+export function useRunToolRuns(runId: string | undefined): UseQueryResult<PageOf<ToolRun>> {
   return useQuery({
     queryKey: ['runs', runId, 'tools'],
     queryFn: () => apiPage<ToolRun>(routes.runs.tools(runId!)),
@@ -357,11 +381,11 @@ export function useRunPayload(runId: string | undefined, payloadId: string | und
 
 // ---------------------------------------------------------------- traces
 
-export function useTraces() {
+export function useTraces(): UseQueryResult<PageOf<TraceRecord>> {
   return useQuery({ queryKey: ['traces'], queryFn: () => apiPage<TraceRecord>(routes.traces.list()) });
 }
 
-export function useTrace(traceId: string | undefined) {
+export function useTrace(traceId: string | undefined): UseQueryResult<TraceRecord> {
   return useQuery({
     queryKey: ['traces', traceId],
     queryFn: () => apiData<TraceRecord>(routes.traces.get(traceId!)),
@@ -371,7 +395,7 @@ export function useTrace(traceId: string | undefined) {
 
 // ---------------------------------------------------------------- replays
 
-export function useReplayTimeline(runId: string | undefined) {
+export function useReplayTimeline(runId: string | undefined): UseQueryResult<ReplayTimeline> {
   return useQuery({
     queryKey: ['replays', runId],
     queryFn: () => apiData<ReplayTimeline>(routes.replays.timeline(runId!)),
@@ -379,7 +403,7 @@ export function useReplayTimeline(runId: string | undefined) {
   });
 }
 
-export function useCheckpoints(runId: string | undefined) {
+export function useCheckpoints(runId: string | undefined): UseQueryResult<Checkpoint[]> {
   return useQuery({
     queryKey: ['replays', runId, 'checkpoints'],
     queryFn: () => apiData<Checkpoint[]>(routes.replays.checkpoints(runId!)),
@@ -389,14 +413,14 @@ export function useCheckpoints(runId: string | undefined) {
 
 // ---------------------------------------------------------------- evaluations
 
-export function useEvaluationSuites() {
+export function useEvaluationSuites(): UseQueryResult<PageOf<EvaluationSuite>> {
   return useQuery({
     queryKey: ['evaluations', 'suites'],
     queryFn: () => apiPage<EvaluationSuite>(routes.evaluations.suites()),
   });
 }
 
-export function useEvaluationRun(evaluationRunId: string | undefined) {
+export function useEvaluationRun(evaluationRunId: string | undefined): UseQueryResult<EvaluationRunShape> {
   return useQuery({
     queryKey: ['evaluations', 'runs', evaluationRunId],
     queryFn: () => apiData<EvaluationRunShape>(routes.evaluations.run(evaluationRunId!)),
@@ -404,7 +428,7 @@ export function useEvaluationRun(evaluationRunId: string | undefined) {
   });
 }
 
-export function useEvaluationComparison(evaluationRunId: string | undefined) {
+export function useEvaluationComparison(evaluationRunId: string | undefined): UseQueryResult<EvaluationComparison> {
   return useQuery({
     queryKey: ['evaluations', 'runs', evaluationRunId, 'compare'],
     queryFn: () => apiData<EvaluationComparison>(routes.evaluations.compare(evaluationRunId!)),
@@ -414,25 +438,25 @@ export function useEvaluationComparison(evaluationRunId: string | undefined) {
 
 // ---------------------------------------------------------------- governance
 
-export function useCurrentPolicy() {
+export function useCurrentPolicy(): UseQueryResult<OrganizationPolicy> {
   return useQuery({
     queryKey: ['policies', 'current'],
     queryFn: () => apiData<OrganizationPolicy>(routes.policies.current()),
   });
 }
 
-export function usePolicies() {
+export function usePolicies(): UseQueryResult<PageOf<OrganizationPolicy>> {
   return useQuery({
     queryKey: ['policies'],
     queryFn: () => apiPage<OrganizationPolicy>(routes.policies.list()),
   });
 }
 
-export function useAudit() {
+export function useAudit(): UseQueryResult<PageOf<AuditEvent>> {
   return useQuery({ queryKey: ['audit'], queryFn: () => apiPage<AuditEvent>(routes.audit.list()) });
 }
 
-export function useApprovals() {
+export function useApprovals(): UseQueryResult<PageOf<ApprovalRequest>> {
   return useQuery({
     queryKey: ['approvals'],
     queryFn: () => apiPage<ApprovalRequest>(routes.approvals.list()),
@@ -440,7 +464,7 @@ export function useApprovals() {
   });
 }
 
-export function useApproval(approvalId: string | undefined) {
+export function useApproval(approvalId: string | undefined): UseQueryResult<ApprovalRequest> {
   return useQuery({
     queryKey: ['approvals', approvalId],
     queryFn: () => apiData<ApprovalRequest>(routes.approvals.get(approvalId!)),
@@ -450,21 +474,32 @@ export function useApproval(approvalId: string | undefined) {
 
 // ---------------------------------------------------------------- usage
 
-export function useUsageSummary() {
+export function useUsageSummary(): UseQueryResult<UsageSummary> {
   return useQuery({
     queryKey: ['usage', 'summary'],
     queryFn: () => apiData<UsageSummary>(routes.usage.summary()),
   });
 }
 
-export function useUsageRecords() {
+export function useUsageRecords(): UseQueryResult<PageOf<UsageRecord>> {
   return useQuery({
     queryKey: ['usage', 'records'],
     queryFn: () => apiPage<UsageRecord>(routes.usage.records()),
   });
 }
 
-export function usePricing() {
+export function usePricing(): UseQueryResult<{
+        version: string;
+        effectiveFrom: string;
+        entries: Array<{
+          provider: string;
+          model: string;
+          promptUsdPer1M: number;
+          completionUsdPer1M: number;
+          effectiveFrom: string;
+          source: string;
+        }>;
+      }> {
   return useQuery({
     queryKey: ['usage', 'pricing'],
     queryFn: () =>
@@ -485,7 +520,7 @@ export function usePricing() {
 
 // ---------------------------------------------------------------- collaboration
 
-export function useCollaborationSession(sessionId: string | undefined) {
+export function useCollaborationSession(sessionId: string | undefined): UseQueryResult<CollaborationSession> {
   return useQuery({
     queryKey: ['collaboration', sessionId],
     queryFn: () => apiData<CollaborationSession>(routes.collaboration.session(sessionId!)),
@@ -493,7 +528,7 @@ export function useCollaborationSession(sessionId: string | undefined) {
   });
 }
 
-export function useSyncConflicts(sessionId: string | undefined) {
+export function useSyncConflicts(sessionId: string | undefined): UseQueryResult<SyncConflict[]> {
   return useQuery({
     queryKey: ['collaboration', sessionId, 'conflicts'],
     queryFn: () => apiData<SyncConflict[]>(routes.collaboration.conflicts(sessionId!)),

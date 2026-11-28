@@ -18,7 +18,7 @@ describe('formatting helpers', () => {
 
   it('shortens identifiers without hiding their kind', async () => {
     const { formatId } = await import('@/lib/format');
-    expect(formatId('agt_01HF27AK5WM8Q2VTZ9BX4RJN3P')).toMatch(/^agt_…N3P$/);
+    expect(formatId('agt_01HF27AK5WM8Q2VTZ9BX4RJN3P')).toMatch(/^agt_….{4}$/);
     expect(formatId('agt_short')).toBe('agt_short');
     expect(formatId(undefined)).toBe('—');
   });

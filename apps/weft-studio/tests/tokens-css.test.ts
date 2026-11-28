@@ -7,7 +7,7 @@ const APP_ROOT = process.cwd();
 
 describe('tokens CSS generation (sync-tokens.mjs)', () => {
   it('emits every theme as a data-theme block with token variables', async () => {
-    const { generateAll } = await import('../../scripts/sync-tokens.mjs');
+    const { generateAll } = await import('../scripts/sync-tokens.mjs');
     generateAll();
     const css = readFileSync(resolve(APP_ROOT, 'src/app/tokens.css'), 'utf8');
 
@@ -29,7 +29,7 @@ describe('tokens CSS generation (sync-tokens.mjs)', () => {
   });
 
   it('generates the glyph registry from the manifest (55 glyphs)', async () => {
-    const { generateAll } = await import('../../scripts/sync-tokens.mjs');
+    const { generateAll } = await import('../scripts/sync-tokens.mjs');
     const result = generateAll();
     expect(result.glyphCount).toBe(55);
     const registry = readFileSync(resolve(APP_ROOT, 'src/components/glyph/glyphs.generated.ts'), 'utf8');

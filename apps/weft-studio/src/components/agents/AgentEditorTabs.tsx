@@ -24,7 +24,8 @@ import { isApiError } from '@/lib/api/client';
 import { formatRelativeTime, formatId } from '@/lib/format';
 import type { z } from 'zod';
 
-type AgentDraft = z.input<typeof agentConfigSchema>;
+/** The editor works on a complete config; defaults are filled before editing. */
+type AgentDraft = AgentConfig;
 
 const TABS: TabItem[] = [
   { id: 'identity', label: 'Identity', glyph: 'agents/research' },
@@ -51,7 +52,7 @@ export function AgentEditorTabs({ agent, versions }: { agent: Agent; versions?: 
   const latest = versions?.[0];
   const [tab, setTab] = useState('identity');
   const [draft, setDraft] = useState<AgentDraft>(
-    () => (latest?.config ?? defaultConfig(agent)) as AgentDraft,
+    () => agentConfigSchema.parse(latest?.config ?? defaultConfig(agent)) as unknown as AgentConfig,
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
 

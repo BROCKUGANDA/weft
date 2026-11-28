@@ -606,12 +606,12 @@ export const demoRuns: WorkflowRun[] = runStates.map((state, i) => ({
   correlationId: demoId('req', 900 + i),
 }));
 
-export const demoRunEvents: EventEnvelope[] = [
+export const demoRunEvents: EventEnvelope[] = ([
   'run.created', 'run.started', 'run.planning', 'node.entered', 'agent.started', 'tool.started',
   'tool.completed', 'agent.progress', 'agent.completed', 'node.exited', 'approval.requested',
   'budget.warning', 'node.entered', 'agent.started', 'agent.completed', 'edge.traversed',
   'payload.created', 'run.completed',
-].map((type, i) => ({
+] as const).map((type, i) => ({
   eventId: demoId('evt', 700 + i),
   schemaVersion: 1 as const,
   type,

@@ -23,7 +23,9 @@ async function loadSentry(): Promise<Reporter | null> {
     // Dynamic, optional dependency: the console stays fully functional when
     // the SDK is absent. The import specifier is intentionally guarded.
     const mod = await import(/* webpackIgnore: true */ './telemetry-sink.optional');
-    return mod.createReporter(dsn);
+    const sink = mod.createReporter(dsn);
+    return (error: unknown, context: TelemetryContext) =>
+      sink.captureException(error, context as unknown as Record<string, unknown>);
   } catch {
     return null;
   }

@@ -101,7 +101,7 @@ export function BudgetPicker({ amountUsd, deadlineMinutes, onChange, error }: Bu
           max={10000}
           step="0.5"
           value={amountUsd}
-          onChange={(v) => onChange({ amountUsd: v })}
+          onChange={(event) => onChange({ amountUsd: Number(event.target.value) })}
           error={error}
           required
         />
@@ -111,7 +111,10 @@ export function BudgetPicker({ amountUsd, deadlineMinutes, onChange, error }: Bu
           min={1}
           max={10080}
           value={deadlineMinutes}
-          onChange={(v) => onChange({ deadlineMinutes: v })}
+          onChange={(event) => {
+            const raw = event.target.value;
+            onChange({ deadlineMinutes: raw === '' ? undefined : Number(raw) });
+          }}
           hint="Up to 7 days."
         />
       </div>
@@ -191,7 +194,7 @@ export function ApprovalConfigForm({ required, requiredApprovals, roles, onChang
                 min={1}
                 max={5}
                 value={requiredApprovals}
-                onChange={(v) => onChange({ requiredApprovals: v ?? 1 })}
+                onChange={(event) => onChange({ requiredApprovals: Number(event.target.value) || 1 })}
               />
               <Select
                 label="Add required role"

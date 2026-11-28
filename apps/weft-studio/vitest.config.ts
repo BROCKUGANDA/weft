@@ -7,9 +7,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
-    environment: 'node',
+    environment: 'jsdom',
     globals: false,
+    setupFiles: ['./tests/setup.ts'],
   },
+  esbuild: { jsx: 'automatic' },
   resolve: {
     alias: {
       '@': resolve(here, 'src'),

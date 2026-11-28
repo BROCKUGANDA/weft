@@ -104,7 +104,7 @@ export default function NotificationsPage() {
 
       <DataBoundary
         sectionName="Notifications"
-        state={queryState({ isPending: items === null, isError: false, error: undefined, data: items }, (data) => data.length === 0)}
+        state={queryState({ isPending: items === null, isError: false, error: undefined, data: items ?? undefined }, (data) => data.length === 0)}
         empty={
           <EmptyState
             glyph="states/dormant"

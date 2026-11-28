@@ -15,8 +15,8 @@ describe('<Glyph> component', () => {
   });
 
   it('is decorative (aria-hidden) without a label', () => {
-    const { getByRole } = render(<Glyph name="states/success" />);
-    expect(getByRole('img', { hidden: true }).getAttribute('aria-hidden')).toBe('true');
+    const { container } = render(<Glyph name="states/success" />);
+    expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('degrades to a labeled placeholder instead of crashing on unknown glyphs', () => {
