@@ -41,6 +41,7 @@ export const API_GROUPS = [
   'usage',
   'collaboration',
   'audit',
+  'platform',
 ] as const;
 
 export type ApiGroup = (typeof API_GROUPS)[number];
