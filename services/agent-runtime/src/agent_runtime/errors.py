@@ -8,7 +8,7 @@ by ``@weft/validation-schemas``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 # --- canonical error codes used by this service -----------------------------
@@ -39,16 +39,16 @@ PLATFORM_INTERNAL = "WEFT-PLATFORM-001"
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 @dataclass
 class WeftError(Exception):
     """Base class for every runtime error; serializes to the ApiFailure envelope."""
 
+    message: str = "internal error"
     code: str = PLATFORM_INTERNAL
     severity: str = "error"
-    message: str = "internal error"
     retryable: bool = False
     recovery: str | None = None
     details: dict[str, Any] = field(default_factory=dict)
@@ -73,54 +73,65 @@ class WeftError(Exception):
 # --- model / provider -------------------------------------------------------
 
 
+@dataclass
 class ModelError(WeftError):
-    code = MODEL_PROVIDER_UNAVAILABLE
-    retryable = True
+    code: str = MODEL_PROVIDER_UNAVAILABLE
+    retryable: bool = True
 
 
+@dataclass
 class ProviderUnavailableError(ModelError):
     """Provider is not configured, has no credential, or is unreachable."""
 
 
+@dataclass
 class ModelTimeoutError(ProviderUnavailableError):
     """Provider did not answer inside the request timeout."""
 
 
+@dataclass
 class ModelRateLimitedError(ModelError):
-    code = MODEL_RATE_LIMITED
+    code: str = MODEL_RATE_LIMITED
 
 
+@dataclass
 class ModelInvalidResponseError(ModelError):
-    code = MODEL_INVALID_RESPONSE
-    retryable = False
+    code: str = MODEL_INVALID_RESPONSE
+    retryable: bool = False
 
 
 # --- tools ------------------------------------------------------------------
 
 
+@dataclass
 class ToolError(WeftError):
-    code = TOOL_EXECUTION_FAILED
+    code: str = TOOL_EXECUTION_FAILED
 
 
+@dataclass
 class ToolPermissionDeniedError(ToolError):
-    code = TOOL_PERMISSION_DENIED
-    severity = "warning"
-    retryable = False
+    code: str = TOOL_PERMISSION_DENIED
+    severity: str = "warning"
+    retryable: bool = False
 
 
+@dataclass
 class ToolTimeoutError(ToolError):
-    code = TOOL_TIMEOUT
-    retryable = True
+    code: str = TOOL_TIMEOUT
+    retryable: bool = True
 
 
 class ToolExecutionError(ToolError):
+    """Tool body failed. Carries a custom code when the failure is policy-driven."""
+
     def __init__(self, message: str, *, code: str = TOOL_EXECUTION_FAILED, **kwargs: Any) -> None:
         super().__init__(message=message, code=code, **kwargs)
 
 
+@dataclass
 class ToolRateLimitedError(ToolError):
-    code = TOOL_EXECUTION_FAILED
-    retryable = True
+    code: str = TOOL_EXECUTION_FAILED
+    retryable: bool = True
 
 
 class ApprovalRequiredError(ToolError):
@@ -130,9 +141,6 @@ class ApprovalRequiredError(ToolError):
     never approves its own request; the run pauses in ``waiting_for_approval``.
     """
 
-    severity = "warning"
-    retryable = False
-
     def __init__(self, message: str, approval: dict[str, Any], **kwargs: Any) -> None:
         super().__init__(message=message, **kwargs)
         self.approval = approval
@@ -141,47 +149,60 @@ class ApprovalRequiredError(ToolError):
 # --- policy / graph / data --------------------------------------------------
 
 
+@dataclass
 class PolicyViolationError(WeftError):
-    code = POLICY_BLOCKED
-    severity = "warning"
+    code: str = POLICY_BLOCKED
+    severity: str = "warning"
 
 
 class GraphValidationError(WeftError):
-    code = GRAPH_CYCLE
-    severity = "error"
-    retryable = False
+    code: str = GRAPH_CYCLE
+    severity: str = "error"
+    retryable: bool = False
 
-    def __init__(self, message: str, *, code: str = GRAPH_CYCLE, issues: list[dict[str, Any]] | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = GRAPH_CYCLE,
+        issues: list[dict[str, Any]] | None = None,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(message=message, code=code, **kwargs)
         self.issues = issues or []
 
 
+@dataclass
 class DataValidationError(WeftError):
-    code = DATA_VALIDATION_FAILED
-    severity = "warning"
-    retryable = False
+    code: str = DATA_VALIDATION_FAILED
+    severity: str = "warning"
+    retryable: bool = False
 
 
+@dataclass
 class DataNotFoundError(WeftError):
-    code = DATA_NOT_FOUND
-    severity = "warning"
-    retryable = False
+    code: str = DATA_NOT_FOUND
+    severity: str = "warning"
+    retryable: bool = False
 
 
+@dataclass
 class BudgetExceededError(WeftError):
-    code = RUN_BUDGET_EXCEEDED
-    severity = "warning"
-    retryable = False
+    code: str = RUN_BUDGET_EXCEEDED
+    severity: str = "warning"
+    retryable: bool = False
 
 
+@dataclass
 class RunTimeoutError(WeftError):
-    code = RUN_TIMEOUT
-    retryable = True
+    code: str = RUN_TIMEOUT
+    retryable: bool = True
 
 
+@dataclass
 class IntegrationConfigError(WeftError):
-    code = INTEGRATION_CONFIG
-    retryable = False
+    code: str = INTEGRATION_CONFIG
+    retryable: bool = False
 
 
 HTTP_STATUS_BY_CODE_PREFIX: dict[str, int] = {

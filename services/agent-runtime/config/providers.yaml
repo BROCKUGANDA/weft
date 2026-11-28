@@ -1,0 +1,72 @@
+# WEFT agent-runtime provider registry.
+#
+# Models exist ONLY when declared here with capability metadata. Adapters are
+# selected by `adapter`; credentials come exclusively from the environment
+# variable named by `auth_env` (never inline, never logged).
+#
+# `enabled: false` means the provider is unusable until it is both enabled in
+# this file AND its credential is present in the environment.
+version: 1
+
+providers:
+  - name: simulation
+    adapter: simulation
+    description: >
+      Deterministic offline adapter (no network, no credential). Powers the
+      full pipeline (mission -> plan -> execution -> trace -> evaluation) and
+      all tests without a provider key.
+    base_url: ""
+    auth_env: null
+    enabled: true
+    rate_limit: { requests_per_minute: 600, burst: 60 }
+    models:
+      - id: weft-sim-core-1
+        display_name: "WEFT Simulation Core (offline)"
+        context_window: 128000
+        capabilities:
+          vision: false
+          tools: true
+          structured_output: true
+          streaming: false
+
+  - name: openai
+    adapter: openai_compatible
+    description: OpenAI-compatible chat-completions endpoint.
+    base_url: "https://api.openai.com/v1"
+    auth_env: OPENAI_API_KEY
+    enabled: false
+    rate_limit: { requests_per_minute: 120, burst: 20 }
+    models:
+      - id: gpt-4o
+        display_name: "GPT-4o (candidate; verify availability)"
+        context_window: 128000
+        capabilities:
+          vision: true
+          tools: true
+          structured_output: true
+          streaming: true
+      - id: gpt-4o-mini
+        display_name: "GPT-4o mini (candidate; verify availability)"
+        context_window: 128000
+        capabilities:
+          vision: true
+          tools: true
+          structured_output: true
+          streaming: true
+
+  - name: anthropic
+    adapter: anthropic_style
+    description: Anthropic-style messages endpoint.
+    base_url: "https://api.anthropic.com"
+    auth_env: ANTHROPIC_API_KEY
+    enabled: false
+    rate_limit: { requests_per_minute: 120, burst: 20 }
+    models:
+      - id: claude-sonnet-4-5
+        display_name: "Claude Sonnet 4.5 (candidate; verify availability)"
+        context_window: 200000
+        capabilities:
+          vision: true
+          tools: true
+          structured_output: true
+          streaming: true

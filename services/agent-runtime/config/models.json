@@ -1,0 +1,42 @@
+{
+  "version": "2026.11.0",
+  "note": "All prices are USD per 1M tokens. Entries with verified=false MUST be confirmed against the provider's pricing page before production cost accounting; the runtime refuses nothing but reports the verification status. The simulation entry is authoritative at 0.0 because the offline adapter performs no billable work.",
+  "entries": [
+    {
+      "provider": "simulation",
+      "model": "weft-sim-core-1",
+      "prompt_per_1m": 0.0,
+      "completion_per_1m": 0.0,
+      "effective_from": "2026-01-01",
+      "source": "internal: simulation adapter performs no billable provider calls",
+      "verified": true
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-4o",
+      "prompt_per_1m": 2.5,
+      "completion_per_1m": 10.0,
+      "effective_from": "2026-01-01",
+      "source": "https://openai.com/pricing (captured 2026-11-28; re-verify before production use)",
+      "verified": false
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-4o-mini",
+      "prompt_per_1m": 0.15,
+      "completion_per_1m": 0.6,
+      "effective_from": "2026-01-01",
+      "source": "https://openai.com/pricing (captured 2026-11-28; re-verify before production use)",
+      "verified": false
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-5",
+      "prompt_per_1m": 3.0,
+      "completion_per_1m": 15.0,
+      "effective_from": "2026-01-01",
+      "source": "https://www.anthropic.com/pricing (captured 2026-11-28; re-verify before production use)",
+      "verified": false
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+# WEFT agent-runtime built-in tool definitions.
+#
+# Every tool is server-side, typed (JSON Schema in/out), permission-checked
+# before invocation, risk-classified, timeout-bound, rate-limited and audited.
+# A definition without a registered implementation is skipped at startup.
+version: 1
+
+tools:
+  - id: json_query
+    version: 1.0.0
+    description: Extract a value from JSON data using a dotted path. No eval, no code execution.
+    provider: builtin
+    required_execution_level: observe
+    risk: none
+    timeout_ms: 2000
+    rate_limit: { requests_per_minute: 240, burst: 60 }
+    input_schema:
+      type: object
+      properties:
+        data: { type: object, description: "The JSON document to query" }
+        path: { type: string, description: "Dotted path with numeric indexing, e.g. a.b[0].c" }
+      required: [data, path]
+    output_schema:
+      type: object
+      properties:
+        value: { description: "The extracted value" }
+        path: { type: string }
+      required: [value, path]
+
+  - id: arithmetic
+    version: 1.0.0
+    description: Evaluate a pure arithmetic expression deterministically (AST-whitelisted).
+    provider: builtin
+    required_execution_level: observe
+    risk: none
+    timeout_ms: 2000
+    rate_limit: { requests_per_minute: 240, burst: 60 }
+    input_schema:
+      type: object
+      properties:
+        expression: { type: string, description: "Arithmetic expression with digits and + - * / % ** parentheses" }
+      required: [expression]
+    output_schema:
+      type: object
+      properties:
+        expression: { type: string }
+        value: { type: number }
+      required: [expression, value]
+
+  - id: document_extract
+    version: 1.0.0
+    description: Extract text from text/markdown/json/csv content.
+    provider: builtin
+    required_execution_level: prepare
+    risk: low
+    timeout_ms: 10000
+    rate_limit: { requests_per_minute: 120, burst: 30 }
+    input_schema:
+      type: object
+      properties:
+        content: { type: string, description: "Raw document content" }
+        content_type: { type: string, enum: ["text/plain", "text/markdown", "application/json", "text/csv"] }
+        encoding: { type: string, enum: ["utf-8", "base64"] }
+      required: [content, content_type]
+    output_schema:
+      type: object
+      properties:
+        text: { type: string }
+        format: { type: string }
+        record_count: { type: integer }
+        byte_size: { type: integer }
+      required: [text, format, byte_size]
+
+  - id: knowledge_search
+    version: 1.0.0
+    description: Lexical (BM25-style) retrieval over the run's org-scoped corpus.
+    provider: builtin
+    required_execution_level: observe
+    risk: low
+    timeout_ms: 10000
+    rate_limit: { requests_per_minute: 120, burst: 30 }
+    input_schema:
+      type: object
+      properties:
+        query: { type: string, description: "Natural-language query" }
+        top_k: { type: integer, description: "Maximum number of chunks to return" }
+      required: [query]
+    output_schema:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              document_id: { type: string }
+              chunk_index: { type: integer }
+              title: { type: string }
+              score: { type: number }
+              snippet: { type: string }
+            required: [document_id, score, snippet]
+        corpus_size: { type: integer }
+      required: [results, corpus_size]
+
+  - id: incident_fixture
+    version: 1.0.0
+    description: Read-only access to the INCIDENT WEAVE demo dataset.
+    provider: builtin
+    required_execution_level: observe
+    risk: low
+    timeout_ms: 5000
+    rate_limit: { requests_per_minute: 120, burst: 30 }
+    input_schema:
+      type: object
+      properties:
+        query: { type: string, description: "Substring filter over titles and text" }
+        max_documents: { type: integer, description: "Maximum number of documents to return" }
+    output_schema:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              title: { type: string }
+              text: { type: string }
+              quality: { type: number }
+            required: [title, text]
+        total: { type: integer }
+        dataset: { type: string }
+      required: [documents, total, dataset]
+
+  - id: http_fetch
+    version: 1.0.0
+    description: Egress-restricted HTTP GET. Fails closed unless the host is allowlisted by policy.
+    provider: builtin
+    required_execution_level: prepare
+    risk: medium
+    timeout_ms: 15000
+    rate_limit: { requests_per_minute: 30, burst: 10 }
+    input_schema:
+      type: object
+      properties:
+        url: { type: string, description: "Absolute http(s) URL" }
+      required: [url]
+    output_schema:
+      type: object
+      properties:
+        status: { type: integer }
+        content_type: { type: string }
+        byte_size: { type: integer }
+        text: { type: string }
+        url: { type: string }
+      required: [status, content_type, byte_size, text, url]
