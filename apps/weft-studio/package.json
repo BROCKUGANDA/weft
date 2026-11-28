@@ -1,0 +1,41 @@
+{
+  "name": "@weft/weft-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WEFT Studio — the web console for the spatial operating system for human-governed AI teams",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "sync-tokens": "node scripts/sync-tokens.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "^4.0.6",
+    "@tanstack/react-query": "^5.62.11",
+    "@weft/api-contracts": "*",
+    "@weft/design-tokens": "*",
+    "@weft/event-protocol": "*",
+    "@weft/glyph-assets": "*",
+    "@weft/shared-types": "*",
+    "@weft/validation-schemas": "*",
+    "next": "^15.1.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.6",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@testing-library/react": "^16.1.0",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.4",
+    "@types/react-dom": "^19.0.2",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

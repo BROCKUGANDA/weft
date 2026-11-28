@@ -1,0 +1,187 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/*
+ * Tailwind v4 theme mapping. `inline` emits var() references into utilities so
+ * switching [data-theme] on <html> re-skins the whole console without touching
+ * component code. No component may hardcode a hex color.
+ */
+@theme inline {
+  --color-background: var(--weft-background);
+  --color-surface: var(--weft-surface);
+  --color-surface-raised: var(--weft-surface-raised);
+  --color-surface-overlay: var(--weft-surface-overlay);
+  --color-border: var(--weft-border);
+  --color-border-strong: var(--weft-border-strong);
+  --color-text-primary: var(--weft-text-primary);
+  --color-text-secondary: var(--weft-text-secondary);
+  --color-text-tertiary: var(--weft-text-tertiary);
+  --color-accent: var(--weft-accent);
+  --color-accent-secondary: var(--weft-accent-secondary);
+  --color-success: var(--weft-success);
+  --color-warning: var(--weft-warning);
+  --color-critical: var(--weft-critical);
+  --color-unknown: var(--weft-unknown);
+  --color-pending: var(--weft-pending);
+  --color-blocked: var(--weft-blocked);
+  --color-offline: var(--weft-offline);
+  --color-selection: var(--weft-selection);
+
+  --font-display: var(--weft-font-display);
+  --font-sans: var(--weft-font-body);
+  --font-mono: var(--weft-font-mono);
+
+  --radius-sm: var(--weft-radius-sm);
+  --radius-md: var(--weft-radius-md);
+  --radius-lg: var(--weft-radius-lg);
+  --radius-xl: var(--weft-radius-xl);
+
+  --ease-standard: var(--weft-ease-standard);
+  --ease-decelerate: var(--weft-ease-decelerate);
+  --ease-accelerate: var(--weft-ease-accelerate);
+  --ease-spring: var(--weft-ease-spring);
+
+  /* Token space keys 7-10 differ from Tailwind numeric spacing, so they get
+     explicit names; keys 0-6 match Tailwind's 4px rhythm exactly (p-1 = 4px). */
+  --spacing-weft-7: var(--weft-space-7);
+  --spacing-weft-8: var(--weft-space-8);
+  --spacing-weft-9: var(--weft-space-9);
+  --spacing-weft-10: var(--weft-space-10);
+}
+
+/* Typography scale utilities — straight from the token scale. */
+@utility type-display-xl {
+  font-size: var(--weft-type-display-xl-size);
+  font-weight: var(--weft-type-display-xl-weight);
+  line-height: var(--weft-type-display-xl-line-height);
+  letter-spacing: var(--weft-type-display-xl-tracking);
+}
+@utility type-display-l {
+  font-size: var(--weft-type-display-l-size);
+  font-weight: var(--weft-type-display-l-weight);
+  line-height: var(--weft-type-display-l-line-height);
+  letter-spacing: var(--weft-type-display-l-tracking);
+}
+@utility type-heading-1 {
+  font-size: var(--weft-type-heading-1-size);
+  font-weight: var(--weft-type-heading-1-weight);
+  line-height: var(--weft-type-heading-1-line-height);
+  letter-spacing: var(--weft-type-heading-1-tracking);
+}
+@utility type-heading-2 {
+  font-size: var(--weft-type-heading-2-size);
+  font-weight: var(--weft-type-heading-2-weight);
+  line-height: var(--weft-type-heading-2-line-height);
+  letter-spacing: var(--weft-type-heading-2-tracking);
+}
+@utility type-heading-3 {
+  font-size: var(--weft-type-heading-3-size);
+  font-weight: var(--weft-type-heading-3-weight);
+  line-height: var(--weft-type-heading-3-line-height);
+  letter-spacing: var(--weft-type-heading-3-tracking);
+}
+@utility type-body-large {
+  font-size: var(--weft-type-body-large-size);
+  font-weight: var(--weft-type-body-large-weight);
+  line-height: var(--weft-type-body-large-line-height);
+  letter-spacing: var(--weft-type-body-large-tracking);
+}
+@utility type-body {
+  font-size: var(--weft-type-body-size);
+  font-weight: var(--weft-type-body-weight);
+  line-height: var(--weft-type-body-line-height);
+  letter-spacing: var(--weft-type-body-tracking);
+}
+@utility type-body-small {
+  font-size: var(--weft-type-body-small-size);
+  font-weight: var(--weft-type-body-small-weight);
+  line-height: var(--weft-type-body-small-line-height);
+  letter-spacing: var(--weft-type-body-small-tracking);
+}
+@utility type-caption {
+  font-size: var(--weft-type-caption-size);
+  font-weight: var(--weft-type-caption-weight);
+  line-height: var(--weft-type-caption-line-height);
+  letter-spacing: var(--weft-type-caption-tracking);
+}
+@utility type-micro-label {
+  font-size: var(--weft-type-micro-label-size);
+  font-weight: var(--weft-type-micro-label-weight);
+  line-height: var(--weft-type-micro-label-line-height);
+  letter-spacing: var(--weft-type-micro-label-tracking);
+}
+@utility type-coordinate {
+  font-size: var(--weft-type-coordinate-size);
+  font-weight: var(--weft-type-coordinate-weight);
+  line-height: var(--weft-type-coordinate-line-height);
+  letter-spacing: var(--weft-type-coordinate-tracking);
+}
+@utility type-diagnostic {
+  font-size: var(--weft-type-diagnostic-size);
+  font-weight: var(--weft-type-diagnostic-weight);
+  line-height: var(--weft-type-diagnostic-line-height);
+  letter-spacing: var(--weft-type-diagnostic-tracking);
+}
+
+/* Motion utilities — token durations only. */
+@utility dur-ack {
+  transition-duration: var(--weft-duration-acknowledge);
+}
+@utility dur-micro {
+  transition-duration: var(--weft-duration-micro);
+}
+@utility dur-panel-move {
+  transition-duration: var(--weft-duration-panel-move);
+}
+@utility dur-panel-enter {
+  transition-duration: var(--weft-duration-panel-enter);
+}
+@utility dur-place {
+  transition-duration: var(--weft-duration-object-place);
+}
+@utility dur-major {
+  transition-duration: var(--weft-duration-major);
+}
+
+@layer base {
+  html {
+    background-color: var(--weft-background);
+    color: var(--weft-text-primary);
+    font-family: var(--weft-font-body);
+  }
+
+  body {
+    background-color: var(--weft-background);
+    color: var(--weft-text-primary);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--weft-selection);
+    outline-offset: 2px;
+    border-radius: var(--weft-radius-sm);
+  }
+
+  ::selection {
+    background-color: var(--weft-selection);
+    color: var(--weft-background);
+  }
+
+  * {
+    scrollbar-color: var(--weft-border-strong) transparent;
+    scrollbar-width: thin;
+  }
+
+  /* Reduced motion: token durations collapse to zero, no movement is faked. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
