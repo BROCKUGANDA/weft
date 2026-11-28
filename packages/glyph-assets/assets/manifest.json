@@ -1,0 +1,75 @@
+{
+  "viewBox": 32,
+  "strokeWidth": 1.75,
+  "families": {
+    "agents": [
+      "research",
+      "analysis",
+      "verification",
+      "planning",
+      "monitoring",
+      "security",
+      "extraction",
+      "synthesis"
+    ],
+    "workflow": [
+      "trigger",
+      "branch",
+      "merge",
+      "sequence",
+      "parallel",
+      "retry",
+      "delay",
+      "transform",
+      "condition",
+      "termination"
+    ],
+    "systems": [
+      "model",
+      "memory",
+      "context",
+      "tool",
+      "connector",
+      "database",
+      "api",
+      "file",
+      "webhook"
+    ],
+    "governance": [
+      "approval",
+      "permission",
+      "lock",
+      "restricted",
+      "audit",
+      "policy",
+      "safety_boundary",
+      "revocation"
+    ],
+    "states": [
+      "dormant",
+      "active",
+      "processing",
+      "success",
+      "warning",
+      "failure",
+      "paused",
+      "cancelled",
+      "offline",
+      "synchronizing"
+    ],
+    "navigation": [
+      "foundry",
+      "loom",
+      "theatre",
+      "replay",
+      "arena",
+      "guard",
+      "library",
+      "settings"
+    ]
+  },
+  "brand": [
+    "emblem",
+    "monogram"
+  ]
+}
