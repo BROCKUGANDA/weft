@@ -1,0 +1,55 @@
+{
+  "dataset": "aurora_identity_records",
+  "version": "1.0.0",
+  "fictional": true,
+  "description": "Safe read-only fixture of fictional Aurora Cartage identity and access records for the INC-2041 investigation window. Every person, identifier, address and device is invented. No real personal data, credential, key or session id appears. Service-account secrets are represented only by a rotation state and a non-reversible fingerprint label.",
+  "tool_contract": {
+    "tool_id": "incident_fixture",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string" },
+        "max_documents": { "type": "integer" }
+      }
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "documents": { "type": "array" },
+        "total": { "type": "integer" },
+        "dataset": { "type": "string" }
+      },
+      "required": ["documents", "total", "dataset"]
+    }
+  },
+  "documents": [
+    {
+      "key": "identity_operator_ada",
+      "title": "Operator identity record — on-call engineer",
+      "quality": 0.95,
+      "created_at": "2026-11-27T03:05:00Z",
+      "text": "Fictional operator identity record for the INC-2041 on-call engineer. Operator reference op-aurora-0142. Role: on-call operations engineer, Aurora Cartage platform. Shift window 2026-11-27 00:00 to 08:00 UTC. Page acknowledged at 03:04 UTC. Badge present at site Aurora Cartage Hub 2 during the whole shift. No account anomalies recorded for this operator during the incident window."
+    },
+    {
+      "key": "identity_service_account_failover",
+      "title": "Service-account identity record — automated failover principal",
+      "quality": 0.93,
+      "created_at": "2026-11-27T03:41:00Z",
+      "text": "Fictional service-account identity record for the automated failover principal svc-aurora-failover. Account type: non-human service account. Credential state: rotated 11 days before the incident, secret not retained in this fixture and never exportable. Last authenticated use 03:41 UTC. Authorization scope: perform failover of the primary event store only. No human-interactive sessions recorded for this principal."
+    },
+    {
+      "key": "identity_access_review_window",
+      "title": "Access review extract — incident window 02:00–05:00 UTC",
+      "quality": 0.91,
+      "created_at": "2026-11-27T05:30:00Z",
+      "text": "Fictional access review extract for the INC-2041 window 02:00 to 05:00 UTC. One human-interactive session on the event-store control plane, by operator op-aurora-0142, read scope only, starting 03:06 UTC and lasting 4 minutes. One non-human session by svc-aurora-failover at 03:12 UTC, which the control plane recorded as a rejected attempt because the vendor control-plane disruption was active at that moment; the failover actually completed at 03:41 UTC. No other principal accessed the control plane in the window."
+    },
+    {
+      "key": "identity_unrelated_principal",
+      "title": "Access review extract — out-of-window principal",
+      "quality": 0.86,
+      "created_at": "2026-11-26T22:00:00Z",
+      "text": "Fictional access review extract from the previous evening. A scheduled maintenance principal svc-aurora-compactor ran a compaction job at 22:15 UTC, outside the INC-2041 window, and completed successfully. This principal has no role in the incident and is included only so a reviewer can see that the window filter excludes it."
+    }
+  ]
+}

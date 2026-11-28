@@ -1,0 +1,36 @@
+{
+  "objective": "Collect the fictional Aurora Cartage control evidence required for the INC-2041 compliance review, verify each artefact against the checklist, and produce an evidence index in which every item states its present, missing or unverifiable status with the reason for that status.",
+  "desiredOutputs": [
+    "compliance.evidence-index.json — checklist items with status and supporting evidence ids",
+    "compliance.gaps.md — the list of missing or unverifiable evidence items"
+  ],
+  "constraints": [
+    "This mission is read-only and produces evidence for a review; it does not assert compliance.",
+    "An item may only be marked present when a recorded artefact satisfies the whole checklist entry.",
+    "An item that cannot be verified from the recorded material must be marked unverifiable with a reason, never assumed compliant.",
+    "Audit-trail entries must be cited by their recorded identifier."
+  ],
+  "availableSources": [
+    "INC-2041 change control register",
+    "INC-2041 access review extract",
+    "INC-2041 audit trail export",
+    "Aurora Cartage evidence retention policy"
+  ],
+  "allowedToolIds": [
+    "knowledge_search",
+    "document_extract",
+    "json_query"
+  ],
+  "budget": {
+    "amountUsd": 5,
+    "currency": "USD",
+    "deadlineMinutes": 90
+  },
+  "riskProfile": "medium",
+  "approvalRequirements": {
+    "required": true,
+    "requiredApprovals": 1,
+    "roles": ["reviewer"]
+  },
+  "executionMode": "simulation"
+}

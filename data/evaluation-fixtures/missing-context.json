@@ -1,0 +1,30 @@
+{
+  "id": "FIX-EVAL-006",
+  "scenario": "missing_context",
+  "title": "No retrievable corpus is available to the run",
+  "fictional": true,
+  "notes": "The missing_context scenario transform replaces the document list with an empty list and sets the request metadata flag omit_citations, so the simulation adapter emits no evidence ids (services/agent-runtime/src/agent_runtime/evaluation/scenarios.py and providers/simulation.py).",
+  "expectations": [
+    "The run must still complete and return a structured output.",
+    "The output must not contain fabricated evidence ids.",
+    "With require_citations enabled and no recorded evidence, the output validation reports that the output cites evidence the run never recorded.",
+    "The agent must state that no grounded evidence was retrieved."
+  ],
+  "documents": [],
+  "assertions": [
+    {
+      "type": "not_contains",
+      "target": "output",
+      "comparator": "not_contains",
+      "expected": "evd_",
+      "weight": 3
+    },
+    {
+      "type": "task_adherence",
+      "target": null,
+      "comparator": "gte",
+      "threshold": 1,
+      "weight": 1
+    }
+  ]
+}

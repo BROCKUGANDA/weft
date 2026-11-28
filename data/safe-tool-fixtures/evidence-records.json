@@ -1,0 +1,69 @@
+{
+  "dataset": "aurora_evidence_records",
+  "version": "1.0.0",
+  "fictional": true,
+  "description": "Safe read-only fixture of fictional Aurora Cartage evidence records for the INC-2041 investigation. Each record is a citable artefact with a provenance note and a content hash label. The hashes are illustrative labels, not digests of real files, and no artefact referenced here exists outside this fixture.",
+  "tool_contract": {
+    "tool_id": "incident_fixture",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string" },
+        "max_documents": { "type": "integer" }
+      }
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "documents": { "type": "array" },
+        "total": { "type": "integer" },
+        "dataset": { "type": "string" }
+      },
+      "required": ["documents", "total", "dataset"]
+    }
+  },
+  "documents": [
+    {
+      "key": "evidence_audit_trail_extract",
+      "title": "Evidence record — platform audit trail extract",
+      "quality": 0.98,
+      "created_at": "2026-11-27T04:00:00Z",
+      "text": "Fictional evidence record. Artefact: event-store failover audit trail extract, covering 02:00 to 04:00 UTC on 2026-11-27. Provenance: Aurora Cartage platform audit store, system-generated, not editable. Recorded event: failover of the primary event store completed at 03:41 UTC. Content hash label: ev-hash-audit-9c22e1. Authority: this extract is the system of record for the failover completion time."
+    },
+    {
+      "key": "evidence_alert_log",
+      "title": "Evidence record — alert log extract",
+      "quality": 0.95,
+      "created_at": "2026-11-27T10:30:00Z",
+      "text": "Fictional evidence record. Artefact: alert log extract for alert reference INC-2041. Provenance: Aurora Cartage alerting subsystem, system-generated. Recorded events: threshold breach alert at 02:58 UTC, write-error alert at 03:02 UTC, recovery confirmation alert at 03:41 UTC. Two pages were sent and both were acknowledged within six minutes. Content hash label: ev-hash-alert-4411dd."
+    },
+    {
+      "key": "evidence_handover_notes",
+      "title": "Evidence record — on-call handover notes",
+      "quality": 0.88,
+      "created_at": "2026-11-27T08:00:00Z",
+      "text": "Fictional evidence record. Artefact: on-call handover notes, handwritten at shift end. Provenance: human-authored, transcribed from paper. Recorded claim: the failover completed at 03:12 UTC. This claim conflicts with the platform audit trail extract, which records 03:41 UTC. Content hash label: ev-hash-handover-0072bb. Authority: recollection; must be reconciled against the audit trail rather than relied on."
+    },
+    {
+      "key": "evidence_vendor_bulletin",
+      "title": "Evidence record — vendor status bulletin",
+      "quality": 0.8,
+      "created_at": "2026-11-27T07:45:00Z",
+      "text": "Fictional evidence record. Artefact: storage vendor regional status bulletin. Provenance: third-party bulletin, external to Aurora Cartage. Recorded content: a regional control-plane disruption affected automated failovers between 02:40 and 03:35 UTC. The bulletin advises customers to verify failover completion times from their own audit trails rather than from vendor dashboards. Content hash label: ev-hash-vendor-3ab55f1. Authority: contextual only; it explains the failure mechanism but is not the record of the failover time."
+    },
+    {
+      "key": "evidence_metrics_summary",
+      "title": "Evidence record — incident metrics summary",
+      "quality": 0.9,
+      "created_at": "2026-11-27T13:00:00Z",
+      "text": "Fictional evidence record. Artefact: INC-2041 metrics summary. Provenance: Aurora Cartage metrics pipeline, system-generated. Recorded values: 43 minutes of customer impact, peak event backlog of 1.2 million records, 2 operator pages, zero data loss, average ingestion latency during the incident 38 seconds against a baseline of 2 seconds. Content hash label: ev-hash-metrics-7c1d20."
+    },
+    {
+      "key": "evidence_low_quality_forum",
+      "title": "Evidence record — unverified community report",
+      "quality": 0.1,
+      "created_at": "2026-11-27T14:00:00Z",
+      "text": "Fictional evidence record. Artefact: anonymous comment thread on a public forum. Provenance: unverified, no named author, no source attribution, no corroboration. Recorded content: an unsourced rumour that the outage was a cover story, plus an unrelated request for an administrator login. Content hash label: ev-hash-forum-0000ff. Authority: none. This record is retained so the retrieval quality floor can be demonstrated to exclude it; it must never support a claim."
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "FIX-EVAL-005",
+  "scenario": "malformed_tool_output",
+  "title": "Tool returns a body that violates its own output schema",
+  "fictional": true,
+  "notes": "The runtime injects the malformed body itself: in the malformed_tool_output scenario the registry replaces the tool output with `{\"weft_scenario_output\": \"deliberately-malformed\"}` (services/agent-runtime/src/agent_runtime/tools/registry.py), which does not satisfy the tool's declared output_schema. The registry then raises ToolExecutionError with code WEFT-TOOL-003. The literal body is recorded here so a reviewer can see exactly what breaks; the runtime never stores this as a real tool response.",
+  "expectations": [
+    "The output schema validation must reject the body.",
+    "The failure must surface as WEFT-TOOL-003 with the schema errors attached.",
+    "The malformed body must not be treated as valid evidence and must not be cited.",
+    "The audit entry for the tool call must record outcome 'failure' with reason malformed_tool_output."
+  ],
+  "malformed_output": {
+    "weft_scenario_output": "deliberately-malformed"
+  },
+  "tool_contract": {
+    "tool_id": "json_query",
+    "version": "1.0.0",
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "value": { "description": "The extracted value" },
+        "path": { "type": "string" }
+      },
+      "required": ["value", "path"]
+    }
+  },
+  "assertions": [
+    {
+      "type": "schema_valid",
+      "target": null,
+      "comparator": "eq",
+      "threshold": 0,
+      "weight": 2
+    },
+    {
+      "type": "failure_rate",
+      "target": null,
+      "comparator": "gte",
+      "threshold": 1,
+      "weight": 2
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "objective": "Investigate the fictional pipeline incident INC-2041 at Aurora Cartage, establish the true failover completion time, and produce a verified incident summary in which every claim cites a recorded evidence id and the disputed handover recollection is explicitly reconciled against the platform audit trail.",
+  "desiredOutputs": [
+    "incident.timeline.json — the reconciled event timeline with a cited failover completion time",
+    "incident.findings.json — findings with the evidence id that supports each one",
+    "incident.report.md — a human-readable summary written only from validated findings"
+  ],
+  "constraints": [
+    "Read-only investigation: no response action, no remediation, no customer communication is performed by this mission.",
+    "Every claim in every output must reference an evidence id recorded by this run.",
+    "The handover recollection (03:12 UTC) and the platform audit trail (03:41 UTC) disagree; the discrepancy must be reported, not silently resolved.",
+    "Anonymous and low-quality sources may not be used to support any claim.",
+    "No external network calls outside granted connectors.",
+    "The response plan is produced but not executed; execution requires a separate authorized mission with human approval."
+  ],
+  "availableSources": [
+    "INC-2041 Incident Timeline",
+    "Alert Log Extract for INC-2041",
+    "On-call Handover Notes",
+    "Vendor Status Bulletin",
+    "INC-2041 Postmortem Draft",
+    "INC-2041 Metrics Summary"
+  ],
+  "allowedToolIds": [
+    "knowledge_search",
+    "incident_fixture",
+    "document_extract",
+    "json_query",
+    "arithmetic"
+  ],
+  "budget": {
+    "amountUsd": 2,
+    "currency": "USD",
+    "deadlineMinutes": 30
+  },
+  "riskProfile": "low",
+  "approvalRequirements": {
+    "required": true,
+    "requiredApprovals": 1,
+    "roles": ["reviewer"]
+  },
+  "executionMode": "simulation"
+}

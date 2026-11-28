@@ -1,0 +1,36 @@
+{
+  "objective": "Prepare the fictional Aurora Cartage INC-2041 stakeholder report from the validated findings of the investigation, written for a non-technical audience and containing no claim that is not present in the validated findings output.",
+  "desiredOutputs": [
+    "report.incident-2041.md — the stakeholder-facing incident report",
+    "report.claims-manifest.json — every claim in the report mapped to the finding id it came from"
+  ],
+  "constraints": [
+    "Every sentence in the report that makes a factual claim must appear in the claims manifest with its finding id.",
+    "The report states the customer-impact window and its measurement source.",
+    "The report notes the handover/audit-trail discrepancy as an open reconciliation item.",
+    "No remediation commitment is made and no action is scheduled by this mission."
+  ],
+  "availableSources": [
+    "INC-2041 validated findings",
+    "INC-2041 reconciled timeline",
+    "INC-2041 metrics summary",
+    "Aurora Cartage stakeholder communication policy"
+  ],
+  "allowedToolIds": [
+    "knowledge_search",
+    "json_query",
+    "document_extract"
+  ],
+  "budget": {
+    "amountUsd": 2,
+    "currency": "USD",
+    "deadlineMinutes": 30
+  },
+  "riskProfile": "low",
+  "approvalRequirements": {
+    "required": true,
+    "requiredApprovals": 1,
+    "roles": ["reviewer"]
+  },
+  "executionMode": "simulation"
+}

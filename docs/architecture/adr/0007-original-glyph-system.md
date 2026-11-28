@@ -1,0 +1,166 @@
+# ADR 0007 — An original glyph system, not an icon library
+
+- **Status:** Accepted
+- **Date:** 2026-11
+- **Deciders:** WEFT platform workstream
+- **Applies to:** `packages/glyph-assets`, `apps/weft-studio`, `apps/weft-spatial`
+
+---
+
+## Context
+
+WEFT needs an icon set. The obvious move is to use one of the well-known
+libraries — Lucide, Feather, Material Symbols, Heroicons. They are
+permissively licensed, well-designed, and free.
+
+The case against is not licensing. It is **fit**, and one specific
+requirement.
+
+**Fit.** WEFT's vocabulary is not generic. There is a distinction between
+`approval` and `permission`, between `policy` and `safety_boundary`,
+between `restricted` and `lock`, between `revocation` and `cancelled`. In a
+generic set, several of these collapse onto the same shape, or the
+distinction lives only in the label. In a spatial interface the label is
+often absent — a glyph on a distant panel may be the only signal — so the
+shape has to carry the distinction by itself.
+
+**The requirement.** The glyphs must be *original geometry*. The platform's
+brand is a set of five environments and a governance layer; the emblem is a
+four-filament mark. Using a library's shapes alongside original brand marks
+puts work from another designer in the middle of the identity, and it makes
+the emblem look like one more library glyph rather than the thing the
+library is a supporting cast for.
+
+**The practical constraint.** Both clients need the icons. The Studio is
+React and can use any SVG component. The Unity client cannot import a
+TypeScript package at build time (ADR 0002), so the glyphs must reach it as
+files it can rasterize.
+
+## Decision
+
+**WEFT ships its own glyph family: fifty-three glyphs in six families, plus
+two brand marks, on a 32-unit viewBox with a 1.75 stroke.**
+
+### The family
+
+| Family | Count | Purpose |
+| --- | --- | --- |
+| `agents` | 8 | research, analysis, verification, planning, monitoring, security, extraction, synthesis |
+| `workflow` | 10 | trigger, branch, merge, sequence, parallel, retry, delay, transform, condition, termination |
+| `systems` | 9 | model, memory, context, tool, connector, database, api, file, webhook |
+| `governance` | 8 | approval, permission, lock, restricted, audit, policy, safety_boundary, revocation |
+| `states` | 10 | dormant, active, processing, success, warning, failure, paused, cancelled, offline, synchronizing |
+| `navigation` | 8 | foundry, loom, theatre, replay, arena, guard, library, settings |
+| *brand* | 2 | emblem, monogram |
+
+The families are separated by purpose, so a glyph's family is inferable from
+its use. A glyph in the `states` family always means a state; a glyph in
+the `governance` family always means a control.
+
+### The geometry
+
+`packages/glyph-assets/scripts/generate-glyphs.mjs` builds every glyph from
+a small set of primitives:
+
+```js
+const P = {
+  line: (x1, y1, x2, y2) => ...,
+  poly: (points, close = true) => ...,
+  circle: (cx, cy, r) => ...,
+  arc: (cx, cy, r, a0, a1) => ...,
+  path: (points) => ...,
+};
+```
+
+plus a regular-polygon helper. Every glyph is a composition of those, on a
+32-unit viewBox, with `stroke-width="1.75"`, `stroke-linecap="round"` and
+`stroke-linejoin="round"`.
+
+This means the family is *coherent by construction*: the stroke weight, the
+cap style, the optical size and the corner treatment are properties of the
+generator, not of fifty-three individual drawings.
+
+### The 32-unit viewBox and the 1.75 stroke
+
+The viewBox is a 32-unit grid so that a glyph can be placed in a spatial
+scene at a known world size. The 1.75 stroke on a 32-unit grid gives a
+stroke-to-viewport ratio of roughly 5.5 percent, which stays legible at
+the distances a spatial interface puts a label — and stays light enough that
+a screen full of glyphs does not read as a wall of strokes.
+
+### The two clients
+
+| Client | Mechanism |
+| --- | --- |
+| Studio | `scripts/sync-tokens.mjs` inlines the inner SVG markup into `src/components/glyph/glyphs.generated.ts`, so the browser bundle never needs `node:fs` |
+| Spatial client | `GlyphSprite` rasterizes the stroke-only SVG subset at runtime through a dependency-free vector rasterizer, so no SVG-importer package is needed |
+
+### The drift check
+
+`scripts/check-glyphs.mjs` regenerates the entire family into a temporary
+directory and compares every generated file against the committed one. A
+single changed path, a missing file, an extra file or a byte difference
+fails the check. The generator is the source; the assets are its output.
+
+### The rule
+
+**Status is never communicated by colour alone.** `StatusPill.tsx` and
+`Badge.tsx` pair a tone with a glyph and a text label. The glyph family is
+therefore not decoration — it is one of the three channels that carry state,
+alongside colour and text, and it is the channel that survives a
+colour-blind reader and a distant panel.
+
+## Consequences
+
+### Positive
+
+- The families are visually coherent by construction, because they are
+  generated by one program.
+- The distinctions the platform needs — `approval` versus `permission`,
+  `restricted` versus `lock` — exist as distinct shapes.
+- The brand marks belong to the same family as everything else.
+- The Unity client needs no SVG-importer package, which removes a
+  dependency from the build that would otherwise have to be resolved for
+  Android.
+- The drift check makes the family impossible to edit by hand without
+  failing CI.
+
+### Negative
+
+- **Fifty-three glyphs is real design work**, and a family must be extended
+  as the vocabulary grows. The generator makes the *extension* cheap but
+  does not make the *design* free.
+- **The generator is a constraint.** A glyph that cannot be composed from
+  lines, polygons, circles, arcs and paths will not fit. This has so far
+  been a feature — it has forced a consistent geometric language — but it
+  will occasionally need a new primitive.
+- **The Studio's generated file is large.** The inner markup of every glyph
+  is inlined, which is a deliberate trade of bundle size for the absence of
+  runtime file access.
+
+### Neutral
+
+The licence position is straightforward: the geometry is original work
+created for WEFT and is not derived from any third-party icon set. The
+repository's README states this.
+
+## Verification status
+
+**The family exists, is complete, and the drift check exists. The Unity
+rasterizer has never been run.**
+
+- `packages/glyph-assets/assets/manifest.json` declares the viewBox, the
+  stroke width, the six families, the fifty-three names and the two brand
+  marks. It was read and matches the table above.
+- All fifty-five SVG files exist under `packages/glyph-assets/assets/`.
+- `packages/glyph-assets/scripts/generate-glyphs.mjs` was read in full. The
+  geometry described above is taken from that source.
+- `scripts/check-glyphs.mjs` exists and performs the regeneration
+  comparison. **It was not executed here.**
+- `apps/weft-studio/src/components/glyph/glyphs.generated.ts` exists with
+  the inlined markup, and `Glyph.tsx` renders it.
+- `apps/weft-spatial/Assets/Scripts/UI/GlyphSprite.cs` implements the
+  rasterizer. **It has never been compiled or executed.** The claim that it
+  produces legible glyphs at spatial distances is untested.
+- The claim that the family is optically consistent is a property of the
+  generator by inspection. No optical measurement was made.

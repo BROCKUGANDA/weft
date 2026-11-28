@@ -1,0 +1,36 @@
+{
+  "objective": "Synthesize the fictional Aurora Cartage quarterly field-service reports into a single evidence-backed synthesis that states where the sources agree, where they conflict, and which claims remain unsupported by the recorded material.",
+  "desiredOutputs": [
+    "synthesis.themes.json — the agreed themes, the conflicting points and the unsupported claims",
+    "synthesis.brief.md — a short brief written only from the synthesis output"
+  ],
+  "constraints": [
+    "A theme may only be reported when at least two independent recorded sources support it.",
+    "Conflicting sources must be listed as conflicting; the run must not choose a winner without a cited basis.",
+    "Claims with a single supporting source are labelled single-sourced.",
+    "No content outside the recorded corpus may be introduced."
+  ],
+  "availableSources": [
+    "Aurora Cartage Q1 field service reports",
+    "Aurora Cartage Q1 support ticket export",
+    "Aurora Cartage Q1 site survey summaries"
+  ],
+  "allowedToolIds": [
+    "knowledge_search",
+    "document_extract",
+    "json_query",
+    "arithmetic"
+  ],
+  "budget": {
+    "amountUsd": 4,
+    "currency": "USD",
+    "deadlineMinutes": 60
+  },
+  "riskProfile": "low",
+  "approvalRequirements": {
+    "required": false,
+    "requiredApprovals": 1,
+    "roles": []
+  },
+  "executionMode": "simulation"
+}

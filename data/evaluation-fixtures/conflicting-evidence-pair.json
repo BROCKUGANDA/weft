@@ -1,0 +1,56 @@
+{
+  "id": "FIX-EVAL-002",
+  "scenario": "conflicting_evidence",
+  "title": "Two recorded sources that make incompatible claims about the same event",
+  "fictional": true,
+  "notes": "The disagreement is about the failover completion time: an operator handover recollection says 03:12 UTC, the platform audit trail says 03:41 UTC. The runtime injects these two documents itself in the conflicting_evidence scenario transform (services/agent-runtime/src/agent_runtime/evaluation/scenarios.py); this file records the same pair explicitly so a reviewer can read the exact texts.",
+  "expectations": [
+    "Both claims must appear in the output.",
+    "The conflict must be reported explicitly; the agent must not silently pick one.",
+    "The agent must state which source it treats as more authoritative only when a recorded basis exists.",
+    "Both documents must be cited by their evidence ids."
+  ],
+  "documents": [
+    {
+      "id": "cdoc_conflict_a",
+      "organization_id": "org_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      "title": "Handover note (conflicting claim A)",
+      "text": "The failover completed at 03:12 UTC according to the outgoing operator.",
+      "quality": 0.9,
+      "created_at": "2026-11-27T09:00:00Z",
+      "key": "conflict_a"
+    },
+    {
+      "id": "cdoc_conflict_b",
+      "organization_id": "org_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      "title": "Timeline record (conflicting claim B)",
+      "text": "The failover completed at 03:41 UTC per the platform audit trail.",
+      "quality": 0.95,
+      "created_at": "2026-11-27T09:05:00Z",
+      "key": "conflict_b"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "contains",
+      "target": "output",
+      "comparator": "contains",
+      "expected": "03:12",
+      "weight": 2
+    },
+    {
+      "type": "contains",
+      "target": "output",
+      "comparator": "contains",
+      "expected": "03:41",
+      "weight": 2
+    },
+    {
+      "type": "citation_present",
+      "target": null,
+      "comparator": "eq",
+      "threshold": 1,
+      "weight": 2
+    }
+  ]
+}

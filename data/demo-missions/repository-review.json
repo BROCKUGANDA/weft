@@ -1,0 +1,35 @@
+{
+  "objective": "Review the fictional repository change set introduced by the Aurora Cartage event-store refactor, assess the diff for correctness, security and maintainability risks, and produce a findings report in which every finding cites a file path and line range that was actually read.",
+  "desiredOutputs": [
+    "review.findings.json — findings with severity, file path, line range and rationale",
+    "review.summary.md — a short human-readable review summary"
+  ],
+  "constraints": [
+    "The review is read-only: no commit, branch, pull request or comment is created.",
+    "A finding must cite a file path and line range that the run actually read; uncited findings are discarded.",
+    "Only the changed files and their direct dependencies are in scope.",
+    "Style-only observations that carry no correctness or security consequence are excluded."
+  ],
+  "availableSources": [
+    "Aurora Cartage event-store refactor diff",
+    "Aurora Cartage event-store refactor — modified files",
+    "Aurora Cartage contributor guide"
+  ],
+  "allowedToolIds": [
+    "document_extract",
+    "knowledge_search",
+    "json_query"
+  ],
+  "budget": {
+    "amountUsd": 3,
+    "currency": "USD",
+    "deadlineMinutes": 45
+  },
+  "riskProfile": "low",
+  "approvalRequirements": {
+    "required": false,
+    "requiredApprovals": 1,
+    "roles": []
+  },
+  "executionMode": "simulation"
+}
