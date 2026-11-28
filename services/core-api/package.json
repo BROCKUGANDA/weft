@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "description": "WEFT Core API — the authoritative control plane for the Spatial Operating System for Human-Governed AI Teams",
-  "main": "dist/main.js",
+  "main": "dist/src/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
+    "start": "node dist/src/main.js",
     "dev": "ts-node --transpile-only -P tsconfig.json src/main.ts",
     "test": "jest",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -77,7 +77,13 @@
       ]
     },
     "moduleNameMapper": {
-      "^(\\.{1,2}/.*)\\.js$": "$1"
+      "^(\\.{1,2}/.*)\\.js$": "$1",
+      "^@weft/shared-types$": "<rootDir>/../../packages/shared-types/src/index.ts",
+      "^@weft/validation-schemas$": "<rootDir>/../../packages/validation-schemas/src/index.ts",
+      "^@weft/event-protocol$": "<rootDir>/../../packages/event-protocol/src/index.ts",
+      "^@weft/api-contracts$": "<rootDir>/../../packages/api-contracts/src/index.ts",
+      "^@weft/design-tokens$": "<rootDir>/../../packages/design-tokens/src/index.ts",
+      "^@weft/glyph-assets$": "<rootDir>/../../packages/glyph-assets/src/index.ts"
     },
     "transformIgnorePatterns": ["node_modules/(?!@weft/)"],
     "testTimeout": 30000

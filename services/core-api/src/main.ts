@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { BadRequestException, ValidationPipe, VersioningType } from '@nestjs/common';
+import { VersioningType } from '@nestjs/common';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -36,17 +36,9 @@ async function bootstrap(): Promise<void> {
     origin: (process.env.WEFT_CORS_ORIGIN ?? 'http://localhost:3000').split(','),
     credentials: true,
   });
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      whitelist: true,
-      forbidNonWhitelisted: false,
-      exceptionFactory: (errors) =>
-        new BadRequestException(
-          errors.map((error) => ({ property: error.property, constraints: error.constraints })),
-        ),
-    }),
-  );
+  // Request validation is performed by ZodValidationPipe on each route using
+  // @weft/validation-schemas — a global class-validator pipe would be a second,
+  // divergent validation authority and is intentionally not installed.
   // The filter instance is also registered through APP_FILTER; this explicit
   // registration makes bootstrapping in tests deterministic.
   app.useGlobalFilters(new WeftExceptionFilter());
