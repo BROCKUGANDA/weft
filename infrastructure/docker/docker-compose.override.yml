@@ -1,0 +1,61 @@
+# Developer overrides. Docker Compose loads this file automatically when it is
+# next to docker-compose.yml. It mounts sources into the containers and swaps
+# the compiled entrypoint for a watch/reload command.
+#
+# NOTE: the reload commands assume each service exposes an npm `dev` script
+# (Node) or an importable package (Python). If a service uses a different
+# script name, edit only this file — no service source is modified here.
+# Paths are relative to this file (infrastructure/docker).
+
+services:
+  core-api:
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ../../packages:/app/packages
+      - ../../services/core-api:/app/services/core-api
+    command: ["npm", "run", "dev", "--workspace=services/core-api"]
+
+  agent-runtime:
+    volumes:
+      - ../../services/agent-runtime:/app/service
+    command:
+      - uvicorn
+      - agent_runtime.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+
+  workflow-engine:
+    volumes:
+      - ../../services/workflow-engine:/app/service
+
+  realtime-gateway:
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ../../packages:/app/packages
+      - ../../services/realtime-gateway:/app/services/realtime-gateway
+    command: ["npm", "run", "dev", "--workspace=services/realtime-gateway"]
+
+  connector-runtime:
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ../../packages:/app/packages
+      - ../../services/connector-runtime:/app/services/connector-runtime
+    command: ["npm", "run", "dev", "--workspace=services/connector-runtime"]
+
+  evaluation-service:
+    volumes:
+      - ../../services/evaluation-service:/app/service
+
+  weft-studio:
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ../../packages:/app/packages
+      - ../../apps/weft-studio:/app/apps/weft-studio
+    command: ["npm", "run", "dev", "--workspace=apps/weft-studio", "--", "--port", "3000"]

@@ -1,0 +1,89 @@
+# Standalone Temporal stack for developers who only need orchestration.
+#
+#   docker compose -f infrastructure/temporal/docker-compose.temporal.yml up -d
+#
+# This is an alternative to the `temporal` + `temporal-ui` services in the main
+# compose file. Do not run both at the same time: they publish the same ports.
+# The main stack reuses its own PostgreSQL; this standalone file has a private
+# database so it can be started on its own.
+
+name: weft-temporal
+
+services:
+  temporal-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${TEMPORAL_DB:-temporal}
+      POSTGRES_USER: ${POSTGRES_USER:-weft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-weft_dev_password}
+    volumes:
+      - temporal-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-weft} -d ${TEMPORAL_DB:-temporal}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - weft-temporal
+
+  temporal:
+    image: temporalio/auto-setup:1.24.2
+    environment:
+      DB: postgres
+      DB_HOST: temporal-db
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-weft}
+      DB_PWD: ${POSTGRES_PASSWORD:-weft_dev_password}
+      DB_NAME: ${TEMPORAL_DB:-temporal}
+      SKIP_DB_CREATE: "false"
+      TEMPORAL_BROADCAST_ADDRESS: temporal
+    ports:
+      - "${TEMPORAL_GRPC_PORT:-7233}:7233"
+      - "${TEMPORAL_HTTP_PORT:-7234}:7234"
+    depends_on:
+      temporal-db:
+        condition: service_healthy
+    networks:
+      - weft-temporal
+    healthcheck:
+      test: ["CMD-SHELL", "temporal operator cluster health --address 127.0.0.1:7233 || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 40s
+
+  temporal-ui:
+    image: temporalio/ui:2.27.0
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: ${TEMPORAL_UI_CORS:-http://localhost:3000}
+    ports:
+      - "${TEMPORAL_UI_PORT:-8233}:8233"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    networks:
+      - weft-temporal
+
+  # Worker tooling: an interactive container with the Temporal CLI available.
+  # Run namespace/task-queue commands from here without installing the CLI on
+  # the host:
+  #   docker compose -f infrastructure/temporal/docker-compose.temporal.yml \
+  #     run --rm temporal-cli temporal operator namespace list
+  temporal-cli:
+    image: temporalio/auto-setup:1.24.2
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["tail -f /dev/null"]
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    depends_on:
+      temporal:
+        condition: service_healthy
+    networks:
+      - weft-temporal
+
+networks:
+  weft-temporal:
+
+volumes:
+  temporal-db-data:

@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: weft-config
+  namespace: weft
+data:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  API_BASE_PATH: /api/v1
+  WS_PATH: /api/v1/stream
+  CORE_API_URL: http://weft-core-api:4000/api/v1
+  CORE_API_HEALTH_URL: http://weft-core-api:4000/api/v1/platform/health
+  REDIS_URL: redis://weft-redis:6379/0
+  TEMPORAL_ADDRESS: weft-temporal:7233
+  TEMPORAL_NAMESPACE: weft
+  TEMPORAL_TASK_QUEUE_WORKFLOW: weft-workflow
+  TEMPORAL_TASK_QUEUE_AGENT: weft-agent
+  TEMPORAL_TASK_QUEUE_TOOL: weft-tool
+  TEMPORAL_TASK_QUEUE_EVALUATION: weft-evaluation
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://weft-otel-collector:4318

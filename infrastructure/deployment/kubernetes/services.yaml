@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: weft-core-api
+  namespace: weft
+  labels:
+    app: weft-core-api
+spec:
+  type: ClusterIP
+  selector:
+    app: weft-core-api
+  ports:
+    - name: http
+      port: 4000
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: weft-agent-runtime
+  namespace: weft
+  labels:
+    app: weft-agent-runtime
+spec:
+  type: ClusterIP
+  selector:
+    app: weft-agent-runtime
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: weft-realtime-gateway
+  namespace: weft
+  labels:
+    app: weft-realtime-gateway
+spec:
+  type: ClusterIP
+  selector:
+    app: weft-realtime-gateway
+  ports:
+    - name: http
+      port: 4001
+      targetPort: http
+      protocol: TCP

@@ -1,0 +1,34 @@
+# Replace weft.example.com with the real hostname and weft-tls with a TLS
+# Secret provisioned by the cluster's certificate manager.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: weft-ingress
+  namespace: weft
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - weft.example.com
+      secretName: weft-tls
+  rules:
+    - host: weft.example.com
+      http:
+        paths:
+          - path: /api/v1/stream
+            pathType: Prefix
+            backend:
+              service:
+                name: weft-realtime-gateway
+                port:
+                  name: http
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: weft-core-api
+                port:
+                  name: http

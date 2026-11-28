@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1.7
+# Generic multi-stage image for any Python WEFT service (FastAPI or worker).
+#
+#   docker build -f infrastructure/docker/Dockerfile.python-service \
+#     --build-arg SERVICE_PATH=services/agent-runtime \
+#     --build-arg SERVICE_PORT=8000 -t weft/agent-runtime .
+#
+# Build context is the repository root. The venv is built in a separate stage
+# and only the venv + service source are copied into the runtime image.
+
+ARG PYTHON_VERSION=3.12
+
+FROM python:${PYTHON_VERSION}-slim AS build
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential \
+ && rm -rf /var/lib/apt/lists/*
+
+ARG SERVICE_PATH=services/agent-runtime
+COPY ${SERVICE_PATH} ./service
+RUN python -m venv /opt/venv \
+ && /opt/venv/bin/pip install --no-cache-dir --upgrade pip setuptools wheel \
+ && /opt/venv/bin/pip install --no-cache-dir uvicorn \
+ && if [ -f service/requirements.txt ]; then /opt/venv/bin/pip install --no-cache-dir -r service/requirements.txt; fi \
+ && if [ -f service/pyproject.toml ]; then /opt/venv/bin/pip install --no-cache-dir ./service; fi
+
+FROM python:${PYTHON_VERSION}-slim AS runtime
+ARG SERVICE_PORT=8000
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    PORT=${SERVICE_PORT} \
+    WEFT_HEALTH_URL="http://127.0.0.1:${SERVICE_PORT}/health" \
+    WEFT_START_COMMAND="uvicorn agent_runtime.main:app --host 0.0.0.0 --port ${SERVICE_PORT}"
+WORKDIR /app/service
+COPY --from=build /opt/venv /opt/venv
+COPY --from=build /app/service /app/service
+COPY infrastructure/docker/healthcheck-python.py /usr/local/bin/weft-healthcheck.py
+
+RUN groupadd --gid 10001 weft \
+ && useradd --uid 10001 --gid weft --create-home --shell /bin/sh weft \
+ && chown -R weft:weft /app /opt/venv
+USER weft
+
+EXPOSE ${SERVICE_PORT}
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["python", "/usr/local/bin/weft-healthcheck.py"]
+# Workers override this with e.g. `python -m workflow_engine`.
+CMD ["sh", "-c", "exec $WEFT_START_COMMAND"]

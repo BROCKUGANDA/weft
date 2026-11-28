@@ -1,0 +1,64 @@
+{
+  "uid": "weft-event-stream",
+  "title": "WEFT / Event stream health",
+  "tags": ["weft", "events", "websocket"],
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": { "from": "now-1h", "to": "now" },
+  "datasource": { "type": "prometheus", "uid": "weft-prometheus" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Event delivery lag (seconds)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (run_id) (weft_event_delivery_lag_seconds)",
+          "legendFormat": "run {{run_id}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Connected WebSocket clients",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "weft_stream_connected_clients",
+          "legendFormat": "{{workspace_id}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Events delivered per second by type",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (type) (rate(weft_events_delivered_total[5m]))",
+          "legendFormat": "{{type}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Sequence gaps / duplicates",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (kind) (rate(weft_event_sequence_gap_total[5m]))",
+          "legendFormat": "{{kind}}"
+        }
+      ]
+    }
+  ]
+}

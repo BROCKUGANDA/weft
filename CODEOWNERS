@@ -1,0 +1,30 @@
+# CODEOWNERS placeholders. Replace @weft/... with real GitHub teams or users
+# before enabling required reviews. This file contains no real identities.
+
+# Canonical contracts and generated artifacts
+/packages/api-contracts/     @weft-contracts
+/packages/event-protocol/    @weft-contracts
+/packages/shared-types/      @weft-contracts
+/packages/validation-schemas/ @weft-contracts
+/packages/design-tokens/     @weft-design
+/packages/glyph-assets/      @weft-design
+
+# Services
+/services/core-api/          @weft-platform
+/services/agent-runtime/     @weft-runtime
+/services/workflow-engine/   @weft-orchestration
+/services/realtime-gateway/  @weft-platform
+/services/connector-runtime/ @weft-security
+/services/evaluation-service/ @weft-quality
+
+# Clients
+/apps/weft-studio/           @weft-studio
+/apps/weft-spatial/          @weft-spatial
+
+# Infrastructure, CI and governance
+/infrastructure/             @weft-devops
+/.github/                    @weft-devops
+/scripts/                    @weft-devops
+/docs/architecture/adr/      @weft-architecture
+/docs/security/              @weft-security
+/docs/testing/               @weft-quality

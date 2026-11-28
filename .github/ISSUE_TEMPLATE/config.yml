@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security issue (private disclosure)
+    url: https://github.com/weft/platform/security/advisories/new
+    about: Report vulnerabilities privately; never attach credentials or secret payloads.
+  - name: Architecture decisions
+    url: https://github.com/weft/platform/tree/main/docs/architecture/adr
+    about: Read existing ADRs before proposing a contract or topology change.

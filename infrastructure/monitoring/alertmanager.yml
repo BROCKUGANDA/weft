@@ -1,0 +1,48 @@
+# Alertmanager routing for WEFT. No secret values are embedded here.
+# Credentials are read from mounted secret files at runtime; see
+# infrastructure/secrets/README.md for provisioning in production.
+
+global:
+  resolve_timeout: 5m
+  # Files are supplied by the deployment's secret manager. Locally, create an
+  # empty file (or a throwaway development value) and mount it read-only.
+  smtp_smarthost: "localhost:25"
+  smtp_from: "weft-alerts@localhost"
+  smtp_auth_username: "weft-alerts"
+  smtp_auth_password_file: /run/secrets/alertmanager_smtp_password
+
+route:
+  group_by: ["alertname", "service"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: dev-null
+  routes:
+    - receiver: governance
+      matchers:
+        - team="governance"
+      continue: false
+    - receiver: platform
+      matchers:
+        - severity="critical"
+      continue: false
+
+receivers:
+  - name: dev-null
+    # Local development default: alerts are visible in Alertmanager UI but no
+    # external notification is sent. Replace in production.
+  - name: platform
+    webhook_configs:
+      # Host is a non-routable placeholder; point to the real receiver via the
+      # deployment's secret-managed configuration.
+      - url: "http://alert-receiver.invalid/weft/platform"
+        send_resolved: true
+  - name: governance
+    email_configs:
+      - to: "governance@localhost"
+        send_resolved: true
+
+inhibit_rules:
+  - source_matchers: ["severity=critical"]
+    target_matchers: ["severity=warning"]
+    equal: ["alertname", "service"]

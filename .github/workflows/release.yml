@@ -1,0 +1,172 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  validate-tag:
+    name: validate release tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        name: Check semver tag
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag $TAG must be vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  build-apk:
+    name: build APK (requires self-hosted PICO runner)
+    # Unity 6, the PICO Unity SDK and the PICO CLI are NOT available on
+    # GitHub-hosted runners. This job only runs when a self-hosted runner with
+    # the `pico` label has been configured. If it is not configured, the job
+    # stays queued: no fake APK is produced.
+    runs-on: [self-hosted, pico]
+    needs: validate-tag
+    # Set the repository variable PICO_RUNNER_CONFIGURED=true only after a
+    # self-hosted `pico` runner is registered. Otherwise the APK job is skipped
+    # and the release notes say so explicitly.
+    if: ${{ vars.PICO_RUNNER_CONFIGURED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify PICO toolchain
+        shell: bash
+        env:
+          PICO_CLI: ${{ vars.PICO_CLI || 'pico' }}
+        run: |
+          set -eu
+          command -v "${PICO_CLI:-pico}" >/dev/null 2>&1 || {
+            echo "::error::PICO CLI not found on this runner. Configure a self-hosted runner with Unity 6 + PICO Unity SDK + PICO CLI."
+            exit 1
+          }
+          "${PICO_CLI:-pico}" --version
+          test -n "${UNITY_PATH:-}" || { echo "::error::UNITY_PATH is not configured on the runner."; exit 1; }
+          test -f apps/weft-spatial/ProjectSettings/ProjectVersion.txt || {
+            echo "::error::Unity project not found at apps/weft-spatial"; exit 1;
+          }
+      - name: Build APK with the PICO CLI
+        shell: bash
+        env:
+          PICO_CLI: ${{ vars.PICO_CLI || 'pico' }}
+          UNITY_PROJECT: apps/weft-spatial
+          OUTPUT_DIR: dist/apk
+        run: |
+          set -eu
+          mkdir -p "$OUTPUT_DIR"
+          "${PICO_CLI}" build --project "$UNITY_PROJECT" --target android --output "$OUTPUT_DIR"
+          test -n "$(find "$OUTPUT_DIR" -name '*.apk' -print -quit)" || {
+            echo "::error::PICO build produced no APK"; exit 1;
+          }
+      - name: Generate checksums
+        shell: bash
+        run: |
+          cd dist/apk
+          sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weft-spatial-apk
+          path: dist/apk/*
+          if-no-files-found: error
+
+  publish-images:
+    name: publish container images
+    runs-on: ubuntu-latest
+    needs: validate-tag
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push images
+        env:
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+          VERSION: ${{ needs.validate-tag.outputs.version }}
+        run: |
+          set -eu
+          build_and_push() {
+            dockerfile="$1"; service_path="$2"; port="$3"; image="$4"
+            [ -d "$service_path" ] || { echo "::warning::$service_path absent; $image skipped"; return 0; }
+            docker build -f "$dockerfile" \
+              --build-arg SERVICE_PATH="$service_path" --build-arg SERVICE_PORT="$port" \
+              -t "$REGISTRY/$image:$VERSION" -t "$REGISTRY/$image:latest" .
+            docker push "$REGISTRY/$image:$VERSION"
+            docker push "$REGISTRY/$image:latest"
+          }
+          build_and_push infrastructure/docker/Dockerfile.node-service services/core-api 4000 weft-core-api
+          build_and_push infrastructure/docker/Dockerfile.node-service services/realtime-gateway 4001 weft-realtime-gateway
+          build_and_push infrastructure/docker/Dockerfile.python-service services/agent-runtime 8000 weft-agent-runtime
+
+  create-release:
+    name: create GitHub release
+    runs-on: ubuntu-latest
+    needs: [validate-tag, publish-images, build-apk]
+    if: >-
+      always() && needs.validate-tag.result == 'success' &&
+      needs.publish-images.result == 'success' &&
+      (needs.build-apk.result == 'success' || needs.build-apk.result == 'skipped')
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download APK artifact when available
+        id: apk
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: weft-spatial-apk
+          path: dist/apk
+      - name: Prepare reproduction instructions
+        env:
+          VERSION: ${{ needs.validate-tag.outputs.version }}
+        run: |
+          mkdir -p dist
+          {
+            echo "# WEFT v$VERSION reproduction"
+            echo
+            echo "Commit: $GITHUB_SHA"
+            echo "Tag: $GITHUB_REF_NAME"
+            echo
+            echo "## Prerequisites"
+            echo "- Node >= 20, Python >= 3.12, Unity 6, PICO Unity SDK, PICO CLI"
+            echo "- Docker 24+ for the local stack"
+            echo
+            echo "## Reproduce the APK"
+            echo "Run on a machine with the PICO toolchain:"
+            echo '```bash'
+            echo 'git clone <your-fork-url> weft && cd weft'
+            echo "git checkout $GITHUB_REF_NAME"
+            echo 'npm ci'
+            echo 'pico build --project apps/weft-spatial --target android --output dist/apk'
+            echo '```'
+            echo
+            echo "## Reproduce the backend locally"
+            echo '```bash'
+            echo 'cp infrastructure/docker/.env.example infrastructure/docker/.env'
+            echo 'node scripts/dev-up.mjs full'
+            echo 'make verify'
+            echo '```'
+            echo
+            echo "APK SHA-256 checksums are in SHA256SUMS when the PICO runner was configured."
+          } > dist/REPRODUCTION.md
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: WEFT ${{ github.ref_name }}
+          body_path: dist/REPRODUCTION.md
+          files: dist/apk/*
+          fail_on_unmatched_files: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

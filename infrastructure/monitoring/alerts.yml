@@ -1,0 +1,107 @@
+# WEFT alert rules.
+#
+# Metric names below are the agreed instrumentation contract for the service
+# workstreams. Until a service exports them the rules stay dormant rather than
+# firing on absent series. Thresholds are development defaults, not SLOs.
+
+groups:
+  - name: weft-api
+    rules:
+      - alert: WeftApiHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(http_request_duration_seconds_bucket{job=~"weft-.*"}[5m]))
+          ) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "p95 API latency above 1.5s on {{ $labels.service }}"
+          runbook: "infrastructure/monitoring/README.md#weftapihighlatency"
+
+      - alert: WeftApiErrorRate
+        expr: |
+          sum by (service) (rate(http_requests_total{job=~"weft-.*",status=~"5.."}[5m]))
+          /
+          sum by (service) (rate(http_requests_total{job=~"weft-.*"}[5m]))
+          > 0.02
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "5xx rate above 2% on {{ $labels.service }}"
+          runbook: "infrastructure/monitoring/README.md#weftapierrorrate"
+
+  - name: weft-events
+    rules:
+      - alert: WeftEventDeliveryLag
+        expr: weft_event_delivery_lag_seconds > 5
+        for: 3m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Event stream lag above 5s for run {{ $labels.run_id }}"
+          description: "Clients may be rendering stale activity. Check realtime-gateway fan-out."
+          runbook: "infrastructure/monitoring/README.md#wefteventdeliverylag"
+
+      - alert: WeftEventSequenceGap
+        expr: weft_event_sequence_gap_total > 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Event sequence gap detected"
+          description: "A client reported a non-contiguous sequence; replay from the last acknowledged sequence."
+          runbook: "infrastructure/monitoring/README.md#wefteventsequencegap"
+
+  - name: weft-queues
+    rules:
+      - alert: WeftTaskQueueBacklog
+        expr: weft_task_queue_backlog{queue=~"weft-.*"} > 100
+        for: 10m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Task queue {{ $labels.queue }} has more than 100 pending tasks"
+          runbook: "infrastructure/temporal/task-queue.md"
+
+      - alert: WeftApprovalQueueStalled
+        expr: weft_approvals_pending_seconds{max()} > 3600
+        for: 5m
+        labels:
+          severity: warning
+          team: governance
+        annotations:
+          summary: "An approval request has been pending for over an hour"
+          runbook: "infrastructure/monitoring/README.md#weftapprovalqueuestalled"
+
+  - name: weft-budget
+    rules:
+      - alert: WeftBudgetWarning
+        expr: weft_budget_consumed_ratio > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          team: governance
+        annotations:
+          summary: "Run {{ $labels.run_id }} has consumed over 80% of its budget"
+          runbook: "infrastructure/monitoring/README.md#weftbudgetwarning"
+
+      - alert: WeftBudgetBurnRate
+        expr: |
+          rate(weft_cost_usd_total[1h])
+          >
+          4 * rate(weft_cost_usd_total[1d])
+        for: 15m
+        labels:
+          severity: critical
+          team: governance
+        annotations:
+          summary: "Cost burn rate is 4x the daily average"
+          runbook: "infrastructure/monitoring/README.md#weftbudgetburnrate"

@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Node 22 supports native TypeScript type stripping without a build step.
+env:
+  NODE_OPTIONS: --experimental-strip-types
+
+jobs:
+  lint-and-typecheck:
+    name: lint-and-typecheck (Node workspaces)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: YAML syntax
+        run: |
+          python3 -m pip install --quiet pyyaml
+          node scripts/check-yaml.mjs
+
+  unit-tests:
+    name: unit-tests (Node services)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  python-tests:
+    name: python-tests (agent-runtime)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Python test dependencies
+        working-directory: services/agent-runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ]; then python -m pip install -e .; fi
+      - name: Run pytest
+        working-directory: services/agent-runtime
+        run: |
+          if [ -d tests ] || [ -d test ]; then
+            python -m pytest -q
+          else
+            echo "::notice::No Python tests in services/agent-runtime yet; pytest step skipped."
+          fi
+
+  contract-check:
+    name: contract-check (OpenAPI drift)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Regenerates into a temp directory and fails on any difference from the
+      # committed packages/api-contracts/openapi.json.
+      - run: node scripts/check-openapi.mjs
+
+  glyph-check:
+    name: glyph-check (asset drift)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/check-glyphs.mjs
+
+  edge-matrix-check:
+    name: edge-matrix-check (>=210 unique cases)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/check-edge-matrix.mjs --strict
+
+  security:
+    name: security (npm audit, pip-audit, gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: npm audit
+        run: npm audit --audit-level=high
+      - name: pip-audit
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          if [ -f services/agent-runtime/requirements.txt ]; then
+            pip-audit -r services/agent-runtime/requirements.txt
+          else
+            echo "::notice::No agent-runtime requirements.txt yet; pip-audit step skipped."
+          fi
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Organizations may require GITLEAKS_LICENSE as an Actions secret.
+
+  docker-build:
+    name: docker-build (generic service images)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build representative Node and Python images
+        run: |
+          set -eu
+          if [ -d services/core-api ]; then
+            docker build -f infrastructure/docker/Dockerfile.node-service \
+              --build-arg SERVICE_PATH=services/core-api --build-arg SERVICE_PORT=4000 \
+              -t weft/core-api:ci .
+          else
+            echo "::warning::services/core-api not present yet; Node image build skipped."
+          fi
+          if [ -d services/agent-runtime ]; then
+            docker build -f infrastructure/docker/Dockerfile.python-service \
+              --build-arg SERVICE_PATH=services/agent-runtime --build-arg SERVICE_PORT=8000 \
+              -t weft/agent-runtime:ci .
+          else
+            echo "::warning::services/agent-runtime not present yet; Python image build skipped."
+          fi
+
+  unity-asset-validation:
+    name: unity-asset-validation (STRUCTURE ONLY - no Unity build in CI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Honest validation: project structure + lightweight C# lint. An APK
+      # requires a self-hosted runner with Unity 6 + PICO CLI (see release.yml).
+      - run: node scripts/check-unity-structure.mjs --strict

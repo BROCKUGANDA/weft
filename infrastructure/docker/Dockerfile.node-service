@@ -1,0 +1,65 @@
+# syntax=docker/dockerfile:1.7
+# Generic multi-stage image for any Node.js/TypeScript WEFT service.
+#
+#   docker build -f infrastructure/docker/Dockerfile.node-service \
+#     --build-arg SERVICE_PATH=services/core-api \
+#     --build-arg SERVICE_PORT=4000 -t weft/core-api .
+#
+# The build context is the repository root so workspace dependencies resolve
+# from the single lockfile. The final image runs as uid 10001 and contains only
+# production dependencies plus built workspace output.
+
+# Node 22+ is required at runtime: workspace packages export .ts sources, so
+# the process needs native TypeScript type stripping.
+ARG NODE_VERSION=22
+
+FROM node:${NODE_VERSION}-bookworm-slim AS deps
+WORKDIR /app
+ENV NODE_ENV=production
+# Metadata + workspace manifests first: unchanged sources keep this layer cached.
+COPY package.json package-lock.json ./
+COPY packages ./packages
+COPY services ./services
+COPY apps ./apps
+RUN npm ci --ignore-scripts --no-audit --no-fund
+
+FROM deps AS build
+COPY tsconfig.base.json ./
+RUN npm run build --if-present
+
+FROM node:${NODE_VERSION}-bookworm-slim AS prod-deps
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+COPY packages ./packages
+COPY services ./services
+COPY apps ./apps
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+ARG SERVICE_PATH=services/core-api
+ARG SERVICE_PORT=4000
+WORKDIR /app
+ENV NODE_ENV=production \
+    NODE_OPTIONS=--experimental-strip-types \
+    PORT=${SERVICE_PORT} \
+    WEFT_START_COMMAND="node ${SERVICE_PATH}/dist/main.js" \
+    WEFT_HEALTH_URL="http://127.0.0.1:${SERVICE_PORT}/api/v1/platform/health"
+
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/package.json ./package.json
+COPY --from=prod-deps /app/package-lock.json ./package-lock.json
+COPY --from=build /app/packages ./packages
+COPY --from=build /app/services ./services
+COPY --from=build /app/apps ./apps
+COPY infrastructure/docker/healthcheck-node.mjs /usr/local/bin/weft-healthcheck.mjs
+
+RUN groupadd --gid 10001 weft \
+ && useradd --uid 10001 --gid weft --create-home --shell /bin/sh weft \
+ && chown -R weft:weft /app
+USER weft
+
+EXPOSE ${SERVICE_PORT}
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["node", "/usr/local/bin/weft-healthcheck.mjs"]
+CMD ["sh", "-c", "exec $WEFT_START_COMMAND"]

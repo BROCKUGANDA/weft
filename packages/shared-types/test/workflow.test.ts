@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { computeTopology, type WorkflowGraph } from '../src/workflow.ts';
+import { computeTopology, type WorkflowGraph, type WorkflowNode } from '../src/workflow.ts';
 import { EXECUTION_LEVEL_RANK, executionLevelAllows, isActiveRunState, isTerminalRunState } from '../src/ids.ts';
 
-const node = (id: string) => ({ id: `wfn_${id}` as never, kind: 'agent' as const, name: id, position: { x: 0, y: 0, z: 0 } });
+const node = (id: string) =>
+  ({
+    id: `wfn_${id}`,
+    kind: 'agent',
+    name: id,
+    position: { x: 0, y: 0, z: 0 },
+  }) as unknown as WorkflowNode;
 const edge = (source: string, target: string) => ({
   id: `wfe_${source}_${target}` as never,
   sourceId: `wfn_${source}` as never,
