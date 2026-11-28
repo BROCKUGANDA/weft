@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "baseUrl": ".",
+    "paths": {
+      "@weft/shared-types": ["../../packages/shared-types/src/index.ts"],
+      "@weft/event-protocol": ["../../packages/event-protocol/src/index.ts"],
+      "@weft/validation-schemas": ["../../packages/validation-schemas/src/index.ts"]
+    }
+  },
+  "include": ["src/temporal/workflows/**/*.ts", "../../packages/shared-types/src/**/*.ts", "../../packages/event-protocol/src/**/*.ts"]
+}
