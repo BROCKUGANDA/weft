@@ -1,0 +1,27 @@
+%YAML 1.1
+!u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Boot.unity
+    guid: e7f4c2a89d3b4f0e9a1c5d6e8b2f4a7c
+  - enabled: 1
+    path: Assets/Scenes/Loom.unity
+    guid: b3d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9
+  - enabled: 1
+    path: Assets/Scenes/Foundry.unity
+    guid: c4d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0
+  - enabled: 1
+    path: Assets/Scenes/Theatre.unity
+    guid: d5e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1
+  - enabled: 1
+    path: Assets/Scenes/Replay.unity
+    guid: e6f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2
+  - enabled: 1
+    path: Assets/Scenes/Arena.unity
+    guid: f7a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3
+  - enabled: 1
+    path: Assets/Scenes/Guard.unity
+    guid: a8b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4

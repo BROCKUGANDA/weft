@@ -1,0 +1,140 @@
+%YAML 1.1
+!u!47 &1
+ProjectSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 3
+  m_BuildTargetBatching: []
+  m_BuildTargetGraphicsJobs: []
+  m_BuildTargetGraphicsJobMultithreading: []
+  m_BuildTargetColorSpaces: []
+  m_BuildTargetHardwareAPISupport: []
+  m_BuildTargetAndroidQualitySettings: []
+  productGUID: 00000000000000000000000000000000
+  AndroidProfiler: 0
+  AndroidFilterTouchesWhenObscured: 0
+  AndroidEnableSustainedPerformanceMode: 0
+  defaultScreenOrientation: 4
+  targetDevice: 2
+  useOnDemandResources: 0
+  accelerometerFrequency: 60
+  companyName: WEFT
+  productName: WEFT Spatial
+  defaultCursor: {fileID: 0}
+  cursorHotspot: {x: 0, y: 0}
+  m_SplashScreenBackgroundColor: {r: 0.027451, g: 0.035294, b: 0.050980, a: 1}
+  m_ShowUnitySplashScreen: 0
+  m_ShowUnitySplashLogo: 0
+  m_SplashScreenOverlayOpacity: 1
+  m_SplashScreenAnimation: 1
+  m_SplashScreenLogoStyle: 1
+  m_SplashScreenDrawMode: 0
+  m_SplashScreenBackgroundAnimationZoom: 1
+  m_SplashScreenLogoAnimationZoom: 1
+  m_SplashScreenBackgroundLandscapeMaterial: {fileID: 0}
+  m_SplashScreenBackgroundPortraitMaterial: {fileID: 0}
+  m_SplashScreenLogos: []
+  m_SplashScreenZones: []
+  m_SplashScreenType: 0
+  m_SplashScreenTextureCompression: 1
+  m_SplashScreenBackgroundLandscapeTexture: {fileID: 0}
+  m_SplashScreenBackgroundPortraitTexture: {fileID: 0}
+  m_SplashScreenLogoMutation: 0
+  m_VirtualRealitySplashScreen: {fileID: 0}
+  m_HolographicTrackingLossScreen: {fileID: 0}
+  defaultScreenWidth: 1920
+  defaultScreenHeight: 1080
+  defaultScreenWidthWeb: 960
+  defaultScreenHeightWeb: 600
+  m_StereoRenderingPath: 1
+  m_ActiveColorSpace: 1
+  m_MTRendering: 1
+  mipStripping: 0
+  numberOfMipsStripped: 0
+  numberOfMipsStrippedPerTarget: {}
+  m_StackTraceTypes: 010000000100000001000000010000000100000001000000
+  iosShowActivityIndicatorOnLoadingBackground: 1
+  androidShowActivityIndicatorOnLoadingBackground: 1
+  iosUseCustomAppLauncherBackground: 0
+  appleDeveloperTeamID:
+  iOSAutomaticSigning: 0
+  iOSRequireRepaintInBackground: 0
+  iOSAllowHTTPDownload: 1
+  androidApplicationEntry:
+    entry: 2
+  androidApplicationId: com.weft.spatial
+  androidPackageName:
+  enableAndroidLLDB: 0
+  androidCreateSymbolsOnBuild: 1
+  androidBuildType: 0
+  androidAndroidVersionCode: 1
+  androidMinSdkVersion: 25
+  androidTargetSdkVersion: 0
+  androidBuildAppBundle: 1
+  bundleVersion: 0.1.0
+  preloadedAssets: []
+  metroInputSource: 0
+  wsaTransparentSwapchain: 0
+  m_HolographicPauseOnTrackingLoss: 1
+  xboxOneDisableKinectGpuReservation: 1
+  xboxOneEnable7thCore: 1
+  vrEditorSettings:
+    vive:
+      enableUnityOpenVR: 0
+  lidarUsage: 0
+  cameraUsageDescription:
+  locationUsageDescription:
+  microphoneUsageDescription:
+  bluetoothUsageDescription:
+  macOSTargetOSVersion: 10.13.0
+  switchNMETAOverride:
+  switchNetLibKey:
+  switchSocketMemoryPoolSize: 6144
+  switchSocketAllocatorPoolSize: 128
+  switchSocketConcurrencyLimit: 14
+  switchScreenOnBackground: 1
+  switchControllerCountMax: 16
+  switchApplicationID: 0100000000010001
+  switchRCMZipName:
+  switchProgramAC:
+  switchTitleID: 0
+  switchDictionaryVersion: 0
+  activeInputHandler: 2
+  windowsGamepadBackendHint: 0
+  cloudProjectId:
+  framebufferDepthMemorylessMode: 1
+  qualitySettingsNames: []
+  projectName:
+  organizationId:
+  cloudEnabled: 0
+  enableNativePlatformBackendsForNewInputSystem: 0
+  disableOldInputManagerSystem: 0
+  legacyVRAppType: 0
+  maxLinCacheSize: 0
+  LinCacheFolder: 0
+  graphicAPIType: 0
+  graphicDeviceType: 4
+  applicationIdentifier:
+    Android: com.weft.spatial
+  buildNumber:
+    Standalone: 0
+    iPhone: 0
+    tvOS: 0
+    AndroidBundleVersionCode: 1
+    Android: 1
+  overrideDefaultApplicationIdentifier: 0
+  AndroidTargetArchitectures: 8
+  AndroidTargetDevices: 0
+  AndroidSplashScreenScale: 0
+  androidSplashScreen: {fileID: 0}
+  AndroidKeystoreName:
+  AndroidKeyaliasName:
+  AndroidBuildAppBundle: 0
+  AndroidIncrementalPackaging: 0
+  AndroidUseLegacyGradlePlugin: 0
+  androidEnableAutofill: 0
+  androidSymbolUpload: 0
+  AndroidCreateProguardFile: 0
+  AndroidMinifyRelease: 0
+  AndroidMinifyDebug: 0
+  AndroidValidateAppBundleSize: 1
+  AndroidAppBundleSizeToValidate: 150

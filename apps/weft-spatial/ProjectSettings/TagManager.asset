@@ -1,0 +1,39 @@
+%YAML 1.1
+!u!78 &1
+TagManager:
+  serializedVersion: 3
+  tags:
+  - WeftPanel
+  - WeftAgentCore
+  - WeftFilament
+  - WeftNode
+  - WeftEmergency
+  - WeftDebug
+  layers:
+  - Default
+  - TransparentFX
+  - Ignore Raycast
+  -
+  - Water
+  - UI
+  -
+  -
+  - WeftPanel
+  - WeftAgent
+  - WeftFilament
+  - WeftNode
+  - WeftInteraction
+  - WeftEnvironment
+  -
+  -
+  - PostProcessing
+  m_SortingLayers:
+  - name: Default
+    uniqueID: 0
+    locked: 0
+  - name: WeftPanels
+    uniqueID: 1074001
+    locked: 0
+  - name: WeftOverlays
+    uniqueID: 1074002
+    locked: 0

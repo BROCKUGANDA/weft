@@ -1,0 +1,54 @@
+%YAML 1.1
+!u!48 &1
+GraphicsSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 16
+  m_Deferred:
+    m_Mode: 1
+    m_Shader: {fileID: 0}
+  m_CameraLess:
+    m_Mode: 1
+    m_Shader: {fileID: 0}
+  m_DeferredReflections:
+    m_Mode: 1
+    m_Shader: {fileID: 0}
+  m_ScreenSpaceShadows:
+    m_Mode: 1
+    m_Shader: {fileID: 0}
+  m_DepthNormals:
+    m_Mode: 1
+    m_Shader: {fileID: 0}
+  m_MotionVectors:
+    m_Mode: 1
+    m_Shader: {fileID: 0}
+  m_TerrainHoles:
+    m_Mode: 1
+    m_Shader: {fileID: 0}
+  m_ResolveDepthBuffer: 1
+  m_CubemapVolume: 1
+  m_CustomRenderPipeline: {fileID: 0}
+  m_TransparencySortMode: 0
+  m_TransparencySortAxis: {x: 0, y: 0, z: 1}
+  m_DefaultRenderingPath: 1
+  m_DefaultMobileRenderingPath: 1
+  m_TierSettings: []
+  m_LightmapStripping: 0
+  m_FogStripping: 0
+  m_InstancingStripping: 0
+  m_LightmaskMode: 1
+  m_RGBADictionnarySize: 32
+  m_BlendModeDictionarySize: 32
+  m_AlbedoSwatchInfos: []
+  m_LightmapProbes: []
+  m_UseSRPBatcher: 1
+  m_SRPDefaultRenderingPath: 1
+  m_SRPBatherType: 0
+  m_SRPDefaultSettings: {}
+  m_SRPShaderGraph: []
+  m_ShaderVariantLogLevel: 0
+  m_ShaderVariantCollectionStripCaseSensitiveFileNames: 0
+  m_VolumeFrameworkUpdateMode: 0
+  m_RenderingLayerNames:
+  - Default
+  m_RenderingLayerPriorities: []
+  m_SrpDefaultSettingsApplied: 0

@@ -1,0 +1,17 @@
+%YAML 1.1
+!u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 52
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 1
+  m_Script: {fileID: 0}
+  m_Name: XRGeneralSettings
+  m_EditorClassIdentifier:
+  attemptXRInitializationOnStartup: 1
+  # NOTE: hand-authored seed. XR Plug-in Management rewrites this file with the
+  # loader instances (OpenXR) when 'Weft -> Setup -> Apply Weft Project
+  # Configuration' runs. Structure-only until then; Unity normalizes on open.

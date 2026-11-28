@@ -1,0 +1,182 @@
+{
+  "mission": {
+    "id": "mis_01JDEM0WEFT0000000000000001",
+    "name": "INCIDENT WEAVE",
+    "objective": "Investigate a production incident signal, verify impact, extract evidence and publish an approved incident report.",
+    "workspaceId": "wsp_01JDEM0WSP0000000000000001",
+    "organizationId": "org_01JDEM0ORG0000000000000001",
+    "runMode": "simulation"
+  },
+  "workflowDefinitionId": "wfd_01JDEM0WFD0000000000000001",
+  "workflowVersionId": "wfv_01JDEM0WFV0000000000000001",
+  "graph": {
+    "nodes": [
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC01",
+        "kind": "trigger",
+        "name": "Incident Signal",
+        "triggerType": "webhook",
+        "position": { "x": -6.0, "y": 0.4, "z": 0.0 },
+        "description": "Fires when monitoring classifies a production incident."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC02",
+        "kind": "input",
+        "name": "Severity",
+        "required": true,
+        "position": { "x": -6.0, "y": -0.6, "z": 0.0 },
+        "description": "Declared incident severity (sev1..sev4)."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC03",
+        "kind": "context_source",
+        "name": "Runbooks",
+        "contextSourceId": "csrc_01JDEM0CSR0000000000000001",
+        "retrievalMode": "relevance",
+        "maxChunks": 6,
+        "position": { "x": -4.8, "y": 0.9, "z": 0.4 },
+        "description": "Incident runbooks and past postmortems."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC04",
+        "kind": "agent",
+        "name": "Signal Researcher",
+        "agentId": "agt_01JDEM0AGT0000000000000001",
+        "agentVersionId": "agv_01JDEM0AGV0000000000000001",
+        "executionLevel": "observe",
+        "risk": "none",
+        "retryable": true,
+        "maxRetries": 2,
+        "timeoutMs": 120000,
+        "position": { "x": -3.6, "y": 0.2, "z": 0.0 },
+        "description": "Gathers the signal timeline and related runbooks."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC05",
+        "kind": "agent",
+        "name": "Impact Analyst",
+        "agentId": "agt_01JDEM0AGT0000000000000002",
+        "agentVersionId": "agv_01JDEM0AGV0000000000000002",
+        "executionLevel": "prepare",
+        "risk": "low",
+        "retryable": true,
+        "maxRetries": 2,
+        "timeoutMs": 180000,
+        "position": { "x": -2.4, "y": 0.0, "z": 0.0 },
+        "description": "Estimates user and revenue impact from the signal."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC06",
+        "kind": "verification_gate",
+        "name": "Confidence Gate",
+        "verifierAgentId": "agt_01JDEM0AGT0000000000000003",
+        "criteria": ["impact quantified", "signal corroborated by 2 sources"],
+        "onFailure": "route_to_exception",
+        "position": { "x": -1.2, "y": 0.0, "z": 0.0 },
+        "description": "Blocks the weave when confidence is insufficient."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC07",
+        "kind": "parallel_branch",
+        "name": "Evidence Fan-out",
+        "branchCount": 2,
+        "position": { "x": 0.0, "y": 0.0, "z": 0.0 }
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC08",
+        "kind": "agent",
+        "name": "Evidence Extractor",
+        "agentId": "agt_01JDEM0AGT0000000000000004",
+        "agentVersionId": "agv_01JDEM0AGV0000000000000004",
+        "executionLevel": "prepare",
+        "risk": "low",
+        "retryable": true,
+        "maxRetries": 3,
+        "timeoutMs": 240000,
+        "position": { "x": 1.2, "y": 0.7, "z": 0.0 },
+        "description": "Pulls log excerpts and metrics into evidence payloads."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC09",
+        "kind": "agent",
+        "name": "Verifier",
+        "agentId": "agt_01JDEM0AGT0000000000000003",
+        "agentVersionId": "agv_01JDEM0AGV0000000000000003",
+        "executionLevel": "observe",
+        "risk": "none",
+        "position": { "x": 1.2, "y": -0.7, "z": 0.0 },
+        "description": "Checks each claim against the extracted evidence."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0A",
+        "kind": "join",
+        "name": "Evidence Merge",
+        "strategy": "all",
+        "position": { "x": 2.4, "y": 0.0, "z": 0.0 }
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0B",
+        "kind": "approval_gate",
+        "name": "Publish Approval",
+        "requiredRole": "reviewer",
+        "requiredApprovals": 1,
+        "expiryMinutes": 60,
+        "bindToOperationFingerprint": true,
+        "allowedOperations": ["publish.incident.report"],
+        "position": { "x": 3.6, "y": 0.0, "z": 0.0 },
+        "description": "A human reviewer must approve publishing the report."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0C",
+        "kind": "agent",
+        "name": "Report Composer",
+        "agentId": "agt_01JDEM0AGT0000000000000005",
+        "agentVersionId": "agv_01JDEM0AGV0000000000000005",
+        "executionLevel": "prepare",
+        "risk": "low",
+        "position": { "x": 4.8, "y": 0.0, "z": 0.0 },
+        "description": "Composes the final markdown incident report."
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0D",
+        "kind": "output",
+        "name": "Incident Report",
+        "format": "markdown",
+        "position": { "x": 6.0, "y": 0.0, "z": 0.0 }
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0E",
+        "kind": "exception_handler",
+        "name": "Recovery",
+        "handlesKinds": ["agent", "tool"],
+        "action": "retry",
+        "fallbackNodeId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0C",
+        "position": { "x": 0.6, "y": -1.8, "z": 0.0 }
+      },
+      {
+        "id": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0F",
+        "kind": "end",
+        "name": "Report Published",
+        "outcome": "success",
+        "position": { "x": 7.2, "y": 0.0, "z": 0.0 }
+      }
+    ],
+    "edges": [
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC01", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC01", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC04", "type": "control", "sourcePort": "out", "targetPort": "in", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC02", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC02", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC05", "type": "data", "sourcePort": "value", "targetPort": "severity", "schemaName": "incident.severity", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC03", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC03", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC04", "type": "data", "sourcePort": "chunks", "targetPort": "context", "schemaName": "incident.context", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC04", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC04", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC05", "type": "data", "sourcePort": "timeline", "targetPort": "signal", "schemaName": "incident.timeline", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC05", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC05", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC06", "type": "data", "sourcePort": "assessment", "targetPort": "criteria", "schemaName": "incident.impact", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC06", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC06", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC07", "type": "control", "sourcePort": "pass", "targetPort": "in", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC07", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC07", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC08", "type": "data", "sourcePort": "branch1", "targetPort": "in", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC08", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC07", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC09", "type": "data", "sourcePort": "branch2", "targetPort": "in", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC09", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC08", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0A", "type": "data", "sourcePort": "evidence", "targetPort": "in", "schemaName": "incident.evidence", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC0A", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC09", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0A", "type": "data", "sourcePort": "verification", "targetPort": "in", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC0B", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0A", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0B", "type": "control", "sourcePort": "out", "targetPort": "in", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC0C", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0B", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0C", "type": "approval", "sourcePort": "approved", "targetPort": "in", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC0D", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0C", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0D", "type": "data", "sourcePort": "report", "targetPort": "in", "schemaName": "incident.report", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC0E", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0D", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0F", "type": "control", "sourcePort": "out", "targetPort": "in", "validation": "valid", "version": 1 },
+      { "id": "wfe_01JT7XQ2M8K4F9WB3P6D5NRC0F", "sourceId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0E", "targetId": "wfn_01JT7XQ2M8K4F9WB3P6D5NRC0C", "type": "error", "sourcePort": "recover", "targetPort": "retry", "validation": "valid", "version": 1 }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+%YAML 1.1
+!u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 52
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 1
+  m_Script: {fileID: 0}
+  m_Name: XRPackageInitializationSettings
+  m_EditorClassIdentifier:
+  # Hand-authored seed; XR Plug-in Management normalizes on first open.
+  # Loader enablement for the Android/PICO build target is applied by
+  # Weft -> Setup -> Apply Weft Project Configuration (XRSetup.cs).

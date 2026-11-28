@@ -1,0 +1,18 @@
+%YAML 1.1
+!u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 52
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 1
+  m_Script: {fileID: 0}
+  m_Name: InputSystem
+  m_EditorClassIdentifier:
+  # Hand-authored seed (README §7): the Input System package rewrites this
+  # file with its serialized settings the first time Project Settings →
+  # Input System is opened. WEFT drives interaction through UnityEngine.XR
+  # device APIs with a desktop fallback (ControllerFallback.cs), so no
+  # custom .inputactions assets are required for first open.
