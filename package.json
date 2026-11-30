@@ -14,7 +14,10 @@
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "smoke:rls": "node scripts/smoke/rls-smoke.mjs",
+    "smoke:temporal": "node scripts/smoke/temporal-smoke.mjs",
+    "smoke:provider": "node scripts/smoke/provider-smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
