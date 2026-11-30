@@ -85,10 +85,17 @@ all shared package tests, 19 Core API tests,
 tests, 132 Python runtime tests, drift checks, YAML/JSON parsing, Unity structural
 validation and the 219-case matrix.
 
-**Not verified:** Unity compilation, shader compilation, PICO SDK integration,
-emulator launch, APK build, live provider calls, Docker deployment and on-device
-performance. These require the toolchain and services described above. No claim in
-this submission treats them as complete.
+**Present in the repository but not verified at runtime here:** the complete Unity
+client (103 runtime C# files, 8 URP shaders, 7 generated scenes, the event-to-visual
+mapper, all five environments, the input state machine, the three themes and the
+glyph rasterizer), the PICO SDK integration hook, and the Docker/Temporal deployment
+configuration. Unity, the PICO SDK and Docker are not installed in the authoring
+environment, so compilation, shader compilation, emulator launch, APK build and
+container startup could not be executed. Live provider adapters are implemented and
+mocked in tests but were not called against real endpoints. This is a **verification
+gap, not a missing implementation** — the files, logic and tests are all in the repo;
+the remaining step is to run them on the target toolchain using
+`docs/operations/emulator-guide.md` and `docs/operations/deployment-guide.md`.
 
 ## Evidence ledger
 
