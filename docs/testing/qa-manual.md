@@ -57,6 +57,16 @@ the minimum count.
   agent execution ledger and submission document. Do not present unverified steps
   as completed.
 
+## Provisioned-environment smoke tests
+
+These require a real database, Temporal server or provider credential and SKIP
+cleanly otherwise:
+
+- `npm run smoke:rls` — PostgreSQL tenant isolation and append-only checks.
+- `npm run smoke:temporal` — Temporal server reachability and namespace.
+- `npm run smoke:provider` — one live model call, provider-reported usage and
+  versioned cost accounting (requires `OPENAI_API_KEY` or an enabled provider).
+
 ## Failure evidence
 
 Every displayed error must carry a correlation id. When reporting a defect, include

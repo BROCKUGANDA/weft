@@ -51,6 +51,9 @@ verified PICO SDK and the PICO CLI; CI does not fake a Unity build.
 
 ## Verification status
 
-YAML/JSON parsing and drift checks pass locally. No container, database, Temporal
-cluster or Kubernetes cluster was contacted during authoring; all deployment steps
-remain to be executed in a provisioned environment.
+YAML/JSON parsing and drift checks pass locally. The opt-in smoke harnesses
+(`npm run smoke:rls`, `npm run smoke:temporal`, `npm run smoke:provider`) are
+provided and SKIP cleanly when their dependencies are absent; they require a
+provisioned PostgreSQL, Temporal and provider credentials respectively. No container,
+database, Temporal cluster or Kubernetes cluster was contacted during authoring;
+all deployment steps remain to be executed in a provisioned environment.
