@@ -45,9 +45,9 @@ function script(label, file, args = []) {
   return { label, status: 'PASS', detail: output.split('\n')[0] || 'ok' };
 }
 
-function command(label, cmd, args) {
+function command(label, cmd, args, cwd = ROOT) {
   const result = spawnSync(cmd, args, {
-    cwd: ROOT,
+    cwd,
     encoding: 'utf8',
     shell: process.platform === 'win32',
   });
@@ -112,18 +112,30 @@ async function liveCheck() {
       detail: 'nothing listening on 4000/4001/5432/6379 (start with `make compose-up PROFILE=core`)',
     };
   }
-  let healthNote = '';
+  // A bare TCP connect is never a PASS: something else may own the port
+  // (e.g. an unrelated local Postgres on 5432). Only an HTTP 200 from the
+  // core-api health route proves the WEFT stack is live.
   if (up.includes('core-api')) {
     try {
-      await fetch('http://127.0.0.1:4000/api/v1/platform/health', {
+      const response = await fetch('http://127.0.0.1:4000/api/v1/platform/health', {
         signal: AbortSignal.timeout(2000),
       });
-      healthNote = '; health endpoint answered';
+      if (response.status === 200) {
+        return {
+          label: 'live services',
+          status: 'PASS',
+          detail: `reachable: ${up.join(', ')}; health endpoint HTTP 200`,
+        };
+      }
     } catch {
-      healthNote = '; health endpoint not answering (liveness only)';
+      // fall through to SKIP below
     }
   }
-  return { label: 'live services', status: 'PASS', detail: `reachable: ${up.join(', ')}${healthNote}` };
+  return {
+    label: 'live services',
+    status: 'SKIP',
+    detail: `port open (${up.join(', ')}), HTTP health not 200`,
+  };
 }
 
 // ------------------------------------------------------------------- checks
@@ -137,6 +149,26 @@ if (!existsSync(join(ROOT, 'node_modules', 'typescript'))) {
   results.push(command('typecheck', 'npm', ['run', 'typecheck']));
 }
 
+results.push(command('lint', 'npm', ['run', 'lint']));
+
+const pythonExe =
+  process.platform === 'win32'
+    ? join(ROOT, 'services', 'agent-runtime', '.venv', 'Scripts', 'python.exe')
+    : join(ROOT, 'services', 'agent-runtime', '.venv', 'bin', 'python');
+if (!existsSync(pythonExe)) {
+  results.push({
+    label: 'python-tests',
+    status: 'SKIP',
+    detail: 'agent-runtime venv python absent (services/agent-runtime/.venv)',
+  });
+} else {
+  results.push(
+    command('python-tests', pythonExe, ['-m', 'pytest', '-q'], join(ROOT, 'services', 'agent-runtime')),
+  );
+}
+
+results.push(command('build-core', 'npm', ['run', 'build', '-w', 'services/core-api']));
+
 if (!workspacesWithTest().length) {
   results.push({
     label: 'tests',
@@ -149,6 +181,7 @@ if (!workspacesWithTest().length) {
 
 results.push(script('contract (openapi)', 'check-openapi.mjs'));
 results.push(script('glyph assets', 'check-glyphs.mjs'));
+results.push(script('vocabulary parity', 'check-vocabulary-parity.mjs'));
 results.push(script('edge matrix', 'check-edge-matrix.mjs'));
 results.push(script('yaml syntax', 'check-yaml.mjs'));
 results.push(script('unity structure', 'check-unity-structure.mjs'));
