@@ -2,7 +2,6 @@
 
 import { Glyph } from '@/components/glyph/Glyph';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
-import { CostMeter } from '@/components/ui/CostMeter';
 import { Progress } from '@/components/ui/Progress';
 import { Toolbar } from '@/components/ui/Toolbar';
 import { SearchInput } from '@/components/ui/Pagination';
@@ -214,7 +213,7 @@ export default function UsagePage() {
           )}
         </DataBoundary>
         <p className="mt-2 type-caption text-text-tertiary">
-          <CostMeter costUsd={0} compact label="" /> — cost figures above are measured, not estimated.
+          Cost figures above are measured, not estimated.
         </p>
       </section>
     </div>

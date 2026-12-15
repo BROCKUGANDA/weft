@@ -1,5 +1,8 @@
 import type { SVGProps } from 'react';
 import { GLYPHS } from './glyphs.generated';
+import { captureError } from '@/lib/telemetry';
+
+const warnedUnknownGlyphs = new Set<string>();
 
 export type GlyphName = keyof typeof GLYPHS;
 
@@ -19,19 +22,33 @@ export interface GlyphProps extends Omit<SVGProps<SVGSVGElement>, 'name' | 'chil
 export function Glyph({ name, size = 16, label, className, ...rest }: GlyphProps) {
   const glyph = GLYPHS[name as GlyphName];
   if (!glyph) {
-    // A missing glyph is a development error; degrade to a visible placeholder
-    // instead of crashing the shell.
+    // A missing glyph is a development error. In development keep the
+    // visible placeholder; in production render an empty aria-hidden span
+    // and report once per name (never crash the shell).
+    if (process.env.NODE_ENV === 'development') {
+      return (
+        <span
+          role={label ? 'img' : undefined}
+          aria-label={label}
+          aria-hidden={label ? undefined : true}
+          className={`inline-flex shrink-0 items-center justify-center font-mono text-text-tertiary ${className ?? ''}`}
+          style={{ width: size, height: size, fontSize: size * 0.5 }}
+          title={`missing glyph: ${name}`}
+        >
+          ∅
+        </span>
+      );
+    }
+    if (!warnedUnknownGlyphs.has(name)) {
+      warnedUnknownGlyphs.add(name);
+      captureError(new Error(`unknown glyph: ${name}`), { group: 'glyph' });
+    }
     return (
       <span
-        role={label ? 'img' : undefined}
-        aria-label={label}
-        aria-hidden={label ? undefined : true}
-        className={`inline-flex shrink-0 items-center justify-center font-mono text-text-tertiary ${className ?? ''}`}
-        style={{ width: size, height: size, fontSize: size * 0.5 }}
-        title={`missing glyph: ${name}`}
-      >
-        ∅
-      </span>
+        aria-hidden="true"
+        className={`inline-flex shrink-0 ${className ?? ''}`}
+        style={{ width: size, height: size }}
+      />
     );
   }
   return (

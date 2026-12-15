@@ -143,11 +143,23 @@ const BRAND = {
   monogram: [P.path([[7, 5], [16, 16], [25, 5], [16, 27]]), P.circle(16, 16, 2.2)],
 };
 
+/** Strip any script elements, event handlers, or hrefs from glyph markup.
+ * Authored primitives never emit these; this keeps generated SVG inert
+ * even if a future primitive passes raw markup through. */
+function sanitizeGlyphMarkup(markup) {
+  return markup
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/\son\w+="[^"]*"/gi, '')
+    .replace(/\son\w+='[^']*'/gi, '')
+    .replace(/\shref="[^"]*"/gi, '')
+    .replace(/\shref='[^']*'/gi, '');
+}
+
 function svg(body) {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEWBOX} ${VIEWBOX}" width="32" height="32" fill="none"`,
     `     stroke="currentColor" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round">`,
-    ...body.map((b) => `  ${b}`),
+    ...body.map((b) => `  ${sanitizeGlyphMarkup(b)}`),
     `</svg>`,
     '',
   ].join('\n');

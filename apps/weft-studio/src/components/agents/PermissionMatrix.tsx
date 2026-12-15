@@ -67,6 +67,7 @@ export function PermissionMatrix({
               <label key={action} className="inline-flex items-center gap-2 type-body-small text-text-primary">
                 <input
                   type="checkbox"
+                  aria-label={`Permission ${action} on ${permission.resource || 'resource'}`}
                   className="h-4 w-4 accent-[var(--weft-accent)]"
                   checked={permission.actions.includes(action)}
                   onChange={(e) =>

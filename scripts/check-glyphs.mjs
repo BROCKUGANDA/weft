@@ -46,10 +46,19 @@ try {
   const missing = expected.filter((f) => !actual.includes(f));
   const extra = actual.filter((f) => !expected.includes(f));
   const changed = [];
+  const unsafe = [];
   for (const file of expected.filter((f) => actual.includes(f))) {
     const a = await readFile(join(temp, 'assets', file), 'utf8');
     const b = await readFile(join(ASSETS, file), 'utf8');
     if (a !== b) changed.push(file);
+    // Generated glyph markup must stay inert: no scripts, event handlers, or hrefs.
+    if (/<script|[\s]on\w+\s*=|[\s]href\s*=/i.test(a)) unsafe.push(file);
+  }
+
+  if (unsafe.length) {
+    console.error('FAIL  generated glyph markup contains script/handler/href content');
+    console.error(`      unsafe: ${unsafe.slice(0, 10).join(', ')}`);
+    process.exit(1);
   }
 
   if (missing.length || extra.length || changed.length) {

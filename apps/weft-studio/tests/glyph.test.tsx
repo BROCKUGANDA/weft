@@ -19,9 +19,14 @@ describe('<Glyph> component', () => {
     expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('degrades to a labeled placeholder instead of crashing on unknown glyphs', () => {
-    const { getByTitle } = render(<Glyph name="agents/does-not-exist" />);
-    expect(getByTitle('missing glyph: agents/does-not-exist')).toBeTruthy();
+  it('renders an empty aria-hidden span instead of crashing on unknown glyphs', () => {
+    // Non-development builds (incl. tests): no visible placeholder, no svg,
+    // and the unknown name is reported once via telemetry instead.
+    const { container, queryByTitle } = render(<Glyph name="agents/does-not-exist" label="Missing" />);
+    expect(queryByTitle('missing glyph: agents/does-not-exist')).toBeNull();
+    expect(container.querySelector('svg')).toBeNull();
+    const span = container.querySelector('span');
+    expect(span?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('scales with the size prop', () => {

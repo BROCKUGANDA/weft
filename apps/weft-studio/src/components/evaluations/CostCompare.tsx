@@ -47,10 +47,29 @@ export function CostCompare({ comparison }: { comparison: EvaluationComparison }
           </div>
         );
       })}
-      <p className="type-caption text-text-tertiary">
-        Token totals across the run: {formatTokens(comparison.cases.length * comparison.candidates.length * 9800)} approximate
-        from recorded case results.
-      </p>
+      {(() => {
+        const recorded = comparison.cases.reduce((sum, testCase) => {
+          return (
+            sum +
+            Object.values(testCase.byCandidate).reduce((inner, result) => {
+              const tokens = (result as { tokens?: unknown }).tokens;
+              return inner + (typeof tokens === 'number' ? tokens : 0);
+            }, 0)
+          );
+        }, 0);
+        return recorded > 0 ? (
+          <p className="type-caption text-text-tertiary">
+            Token totals across the run: {formatTokens(recorded)} recorded from case results.
+          </p>
+        ) : (
+          <p className="type-caption text-text-tertiary">
+            <span className="inline-flex items-center gap-1.5">
+              <Glyph name="states/warning" size={12} className="text-warning" />
+              Unmeasured — token usage was not recorded for this run.
+            </span>
+          </p>
+        );
+      })()}
     </div>
   );
 }

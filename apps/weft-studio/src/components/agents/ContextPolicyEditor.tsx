@@ -31,6 +31,7 @@ export function ContextPolicyEditor({
             <button
               key={source}
               type="button"
+              aria-label={`Add context source ${source}`}
               onClick={() => {
                 if (!policy.sources.includes(source)) onPatch({ sources: [...policy.sources, source] });
               }}

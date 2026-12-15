@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import type { WorkflowGraph } from '@weft/shared-types';
 import { NODE_DIMENSIONS } from './WorkflowNodeView';
 
@@ -16,6 +17,15 @@ export function Minimap({
   viewport: { x: number; y: number; zoom: number };
   onJump: (x: number, y: number) => void;
 }) {
+  // SSR-safe viewport size: defaults until mount, then tracks window resize.
+  const [windowSize, setWindowSize] = useState({ width: 1024, height: 768 });
+  useEffect(() => {
+    const update = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight });
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
   if (graph.nodes.length === 0) return null;
   const xs = graph.nodes.map((n) => n.position.x);
   const ys = graph.nodes.map((n) => n.position.y);
@@ -27,16 +37,24 @@ export function Minimap({
   const scaleY = HEIGHT / Math.max(1, maxY - minY);
   const scale = Math.min(scaleX, scaleY);
 
-  const viewW = (window.innerWidth * 0.6) / viewport.zoom * scale;
-  const viewH = (window.innerHeight * 0.6) / viewport.zoom * scale;
+  const viewW = (windowSize.width * 0.6) / viewport.zoom * scale;
+  const viewH = (windowSize.height * 0.6) / viewport.zoom * scale;
 
   return (
-    <div className="rounded-md border border-border bg-surface" aria-label="Graph minimap">
+    <div className="rounded-md border border-border bg-surface">
       <svg
         width={WIDTH}
         height={HEIGHT}
-        role="img"
-        aria-label="Minimap of the workflow graph"
+        role="application"
+        tabIndex={0}
+        aria-label="Workflow minimap. Arrow keys move the viewport; click to jump."
+        onKeyDown={(event) => {
+          const step = 120;
+          if (event.key === 'ArrowLeft') { event.preventDefault(); onJump(viewport.x - step, viewport.y); }
+          else if (event.key === 'ArrowRight') { event.preventDefault(); onJump(viewport.x + step, viewport.y); }
+          else if (event.key === 'ArrowUp') { event.preventDefault(); onJump(viewport.x, viewport.y - step); }
+          else if (event.key === 'ArrowDown') { event.preventDefault(); onJump(viewport.x, viewport.y + step); }
+        }}
         onClick={(event) => {
           const rect = (event.target as SVGElement).closest('svg')!.getBoundingClientRect();
           const x = (event.clientX - rect.left) / scale + minX;
@@ -45,6 +63,7 @@ export function Minimap({
         }}
         style={{ cursor: 'pointer' }}
       >
+        <g aria-hidden="true">
         {graph.edges.map((edge) => {
           const source = graph.nodes.find((n) => n.id === edge.sourceId);
           const target = graph.nodes.find((n) => n.id === edge.targetId);
@@ -81,6 +100,7 @@ export function Minimap({
           stroke="var(--weft-accent)"
           strokeWidth={1.25}
         />
+        </g>
       </svg>
     </div>
   );

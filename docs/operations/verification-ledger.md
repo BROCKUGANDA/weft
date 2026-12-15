@@ -170,3 +170,37 @@ Substitutions recorded:
 | temporal typecheck | `npm run typecheck:temporal -w @weft/workflow-engine` | PASS | Temporal workflow compiles with activity-backed checkpoints, fresh policy per step, no AbortSignal in activity payloads |
 | python tests (full) | `services/agent-runtime/.venv/Scripts/python.exe -m pytest -q` | PASS | 139 passed: service-token 401/allow, execute-without-fingerprint downgrade to prepare, non-loopback refuse-to-start, retrieval workspace fail-closed branches |
 | final typechecks | workflow/core/gateway/connector/evaluation `typecheck` + `typecheck:temporal` | PASS | All exit 0 (event-protocol dist rebuilt for ack `runId`) |
+
+## Phase 5 — Studio polish (2026-12-15)
+
+- New routes `(app)/connectors` and `(app)/context` following the runs-page
+  pattern (search, state/kind filters, DataBoundary empty states, pagination).
+  Connector rows expand to capabilities + credential metadata (kind/scopes/
+  fingerprint only); the Test action surfaces `checked:false` honestly as
+  "Not probed". Context rows expand to per-source documents.
+- Route boundaries: `(app)/loading|error|not-found` (WEFT-PLATFORM-001 panel
+  with correlation digest + Retry) and root `not-found`.
+- Fabricated figures removed: CostCompare token total now sums recorded
+  `tokens` from case results or renders "Unmeasured"; usage page zero
+  `CostMeter` deleted; workflow detail tracks real `version` revisions
+  (base = loaded version, server = latest version) for conflict detection.
+- A11y: Minimap focusable with arrow-key jump + SSR-safe window-size state;
+  WorkflowNodeView drag state in `useRef` (survives re-renders), Enter/Space +
+  preventDefault arrows, `aria-pressed`; CommandPalette combobox with
+  `aria-activedescendant` + item ids; suggestion/radio/permission controls
+  gained explicit labels.
+- Glyph safety: unknown glyph renders empty aria-hidden span + one telemetry
+  report per name outside development (visible ∅ placeholder kept in dev);
+  generator strips script/handler/href markup; `check-glyphs.mjs` asserts
+  generated assets contain none of those patterns.
+- Tokens single-source: duplicate `src/styles/tokens.css` deleted and no
+  longer regenerated; layout `themeColor` derives from
+  `@weft/design-tokens` `themes[DEFAULT_THEME].background`.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| studio typecheck | `npm run typecheck -w @weft/weft-studio` | PASS | Exit 0 after ListSort `accessor` fix on new pages |
+| studio tests | `npm test -w @weft/weft-studio` | PASS | 29/29 (glyph unknown-name contract updated to empty-span behavior) |
+| glyph drift + safety | `node scripts/check-glyphs.mjs` | PASS | 56 generated assets match committed files; no script/handler/href in generated markup |
+| token sync | `node apps/weft-studio/scripts/sync-tokens.mjs` | PASS | Writes only `src/app/tokens.css`; `src/styles/` not recreated |
+| studio e2e | `npx playwright test` (apps/weft-studio) | SKIP-BLOCKED | Requires running dev server + seeded backend; re-run at Phase 9 final verify |

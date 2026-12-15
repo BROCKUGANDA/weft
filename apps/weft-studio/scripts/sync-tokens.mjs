@@ -6,8 +6,7 @@
  * generated files by hand; run `npm run sync-tokens` instead.
  *
  *   source: packages/design-tokens/src/tokens.json
- *     -> src/app/tokens.css            (CSS custom properties per theme)
- *     -> src/styles/tokens.css         (same artifact for tooling consumers)
+ *     -> src/app/tokens.css            (CSS custom properties per theme; single copy)
  *     -> src/lib/theme-names.generated.ts
  *
  *   source: packages/glyph-assets/assets/**  (+ manifest.json)
@@ -207,10 +206,6 @@ export function generateAll() {
   mkdirSync(dirname(appTokensPath), { recursive: true });
   writeFileSync(appTokensPath, appTokensCss, 'utf8');
 
-  const stylesPath = join(APP_ROOT, 'src', 'styles', 'tokens.css');
-  mkdirSync(dirname(stylesPath), { recursive: true });
-  writeFileSync(stylesPath, appTokensCss, 'utf8');
-
   const themeNamesPath = join(APP_ROOT, 'src', 'lib', 'theme-names.generated.ts');
   mkdirSync(dirname(themeNamesPath), { recursive: true });
   writeFileSync(themeNamesPath, generateThemeNames(tokens), 'utf8');
@@ -221,7 +216,6 @@ export function generateAll() {
 
   return {
     tokensCss: appTokensPath,
-    stylesTokensCss: stylesPath,
     themeNames: themeNamesPath,
     glyphRegistry: glyphRegistryPath,
     glyphCount: (glyphRegistryPath, GLYPH_COUNT),
@@ -240,7 +234,6 @@ const isDirectRun = process.argv[1] && resolve(process.argv[1]) === fileURLToPat
 if (isDirectRun) {
   const result = generateAll();
   console.log(`[sync-tokens] wrote ${result.tokensCss}`);
-  console.log(`[sync-tokens] wrote ${result.stylesTokensCss}`);
   console.log(`[sync-tokens] wrote ${result.themeNames}`);
   console.log(`[sync-tokens] wrote ${result.glyphRegistry} (${GLYPH_COUNT} glyphs)`);
 }

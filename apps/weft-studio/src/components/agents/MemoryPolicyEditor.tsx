@@ -60,6 +60,7 @@ export function MemoryPolicyEditor({
               key={writePolicy}
               type="button"
               role="radio"
+              aria-label={`Memory write policy: ${writePolicy.replace(/_/g, ' ')}`}
               aria-checked={policy.writePolicy === writePolicy}
               onClick={() => onPatch({ writePolicy })}
               className={`rounded-md border px-3 py-2 type-body-small transition-colors dur-micro ease-standard ${

@@ -80,6 +80,12 @@ export function CommandPalette() {
         <DialogHeader title="Command palette" titleId="palette-title" onClose={() => setOpen(false)} />
         <DialogBody>
           <input
+            id="command-palette-input"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls="command-palette-listbox"
+            aria-autocomplete="list"
+            aria-activedescendant={results[highlight] ? `command-${results[highlight].href}` : undefined}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -100,13 +106,14 @@ export function CommandPalette() {
             aria-label="Search commands"
             className="mb-3 h-9 w-full rounded-md border border-border bg-surface-raised px-3 type-body text-text-primary placeholder:text-text-tertiary focus:border-accent"
           />
-          <ul role="listbox" aria-label="Commands" className="max-h-80 overflow-y-auto">
+          <ul id="command-palette-listbox" role="listbox" aria-label="Commands" className="max-h-80 overflow-y-auto">
             {results.length === 0 && (
               <li className="type-body-small text-text-tertiary px-2 py-3">No matching pages.</li>
             )}
             {results.map((item, index) => (
               <li key={item.href}>
                 <button
+                  id={`command-${item.href}`}
                   role="option"
                   aria-selected={index === highlight}
                   onClick={() => go(item.href)}

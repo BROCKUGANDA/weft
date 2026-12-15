@@ -133,10 +133,14 @@ export interface ConnectorCatalogEntry {
 
 export interface ConnectorTestResult {
   connectorId: string;
-  state: ConnectorState;
+  ok: boolean;
   latencyMs: number;
   checkedAt: string;
-  message?: string;
+  detail: string;
+  /** True only when a real probe GET was issued to the provider endpoint. */
+  checked?: boolean;
+  /** Probe outcome when `checked` is true. */
+  reachable?: boolean;
 }
 
 export interface ConnectorUsage {

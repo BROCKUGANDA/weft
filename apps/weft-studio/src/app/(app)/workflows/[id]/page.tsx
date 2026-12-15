@@ -34,15 +34,19 @@ export default function WorkflowDetailPage({ params }: { params: Promise<{ id: s
 
   const [graph, setGraph] = useState<WorkflowGraph | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>(undefined);
+  const [baseRevision, setBaseRevision] = useState<number | undefined>(undefined);
 
   // Load the server graph once per version; conflict detection watches revisions.
   useEffect(() => {
-    if (version.data?.graph) setGraph(version.data.graph);
+    if (version.data?.graph) {
+      setGraph(version.data.graph);
+      setBaseRevision(version.data.version);
+    }
   }, [version.data]);
 
   const conflictState = detectConflict({
-    baseRevision: latestVersion ? 1 : undefined, // workflow versions are immutable; revision via save responses
-    serverRevision: undefined,
+    baseRevision,
+    serverRevision: versions.data?.data?.[0]?.version,
     dirty: dirty === 'dirty',
   });
 

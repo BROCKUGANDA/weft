@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 import { Providers } from './providers';
 import { themeBootstrapScript } from '@/lib/theme';
+import { DEFAULT_THEME, themes } from '@weft/design-tokens';
 
 export const metadata: Metadata = {
   title: {
@@ -14,8 +15,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Obsidian Loom background, straight from the token file.
-  themeColor: '#07090D',
+  // Default theme background, sourced from the canonical token file.
+  themeColor: themes[DEFAULT_THEME].background,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

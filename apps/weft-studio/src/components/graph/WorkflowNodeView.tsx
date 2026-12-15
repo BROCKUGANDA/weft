@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import { Glyph } from '@/components/glyph/Glyph';
 import type { WorkflowNode } from '@weft/shared-types';
 
@@ -58,7 +59,7 @@ export function WorkflowNodeView({
 }: WorkflowNodeViewProps) {
   const x = node.position.x;
   const y = node.position.y;
-  let dragState: { startX: number; startY: number; originX: number; originY: number } | null = null;
+  const dragStateRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
 
   const strokeWidth = selected ? 2.25 : 1.75;
 
@@ -67,13 +68,17 @@ export function WorkflowNodeView({
       transform={`translate(${x} ${y})`}
       role="button"
       tabIndex={0}
+      aria-pressed={selected}
       aria-label={`${node.kind.replace(/_/g, ' ')} node: ${node.name}`}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') onSelect(node.id);
-        if (e.key === 'ArrowRight') onDrag(node.id, 12, 0);
-        if (e.key === 'ArrowLeft') onDrag(node.id, -12, 0);
-        if (e.key === 'ArrowUp') onDrag(node.id, 0, -12);
-        if (e.key === 'ArrowDown') onDrag(node.id, 0, 12);
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(node.id); }
+        else if (e.key.startsWith('Arrow')) {
+          e.preventDefault();
+          if (e.key === 'ArrowRight') onDrag(node.id, 12, 0);
+          if (e.key === 'ArrowLeft') onDrag(node.id, -12, 0);
+          if (e.key === 'ArrowUp') onDrag(node.id, 0, -12);
+          if (e.key === 'ArrowDown') onDrag(node.id, 0, 12);
+        }
       }}
       style={{ cursor: 'grab' }}
     >
@@ -96,15 +101,16 @@ export function WorkflowNodeView({
         onPointerDown={(e) => {
           e.stopPropagation();
           (e.target as Element).setPointerCapture?.(e.pointerId);
-          dragState = { startX: e.clientX, startY: e.clientY, originX: x, originY: y };
+          dragStateRef.current = { startX: e.clientX, startY: e.clientY, originX: x, originY: y };
           onSelect(node.id);
         }}
         onPointerMove={(e) => {
+          const dragState = dragStateRef.current;
           if (!dragState) return;
           onDrag(node.id, dragState.originX + (e.clientX - dragState.startX), dragState.originY + (e.clientY - dragState.startY));
         }}
         onPointerUp={() => {
-          dragState = null;
+          dragStateRef.current = null;
         }}
       >
         <rect width={NODE_WIDTH} height={NODE_HEIGHT} fill="transparent" />
@@ -134,7 +140,7 @@ export function WorkflowNodeView({
         aria-label={`Start connection from ${node.name}`}
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') onStartConnect(node.id, x + NODE_WIDTH, y + NODE_HEIGHT / 2);
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onStartConnect(node.id, x + NODE_WIDTH, y + NODE_HEIGHT / 2); }
         }}
         onPointerDown={(e) => {
           e.stopPropagation();
@@ -154,7 +160,7 @@ export function WorkflowNodeView({
         aria-label={`Connect into ${node.name}`}
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') onFinishConnect(node.id);
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onFinishConnect(node.id); }
         }}
         onPointerDown={(e) => {
           e.stopPropagation();
