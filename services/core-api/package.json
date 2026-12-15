@@ -49,6 +49,7 @@
   },
   "jest": {
     "testEnvironment": "node",
+    "setupFiles": ["<rootDir>/test/setup-env.ts"],
     "rootDir": ".",
     "testRegex": "test/.*\\.spec\\.ts$",
     "moduleFileExtensions": ["ts", "js", "json"],

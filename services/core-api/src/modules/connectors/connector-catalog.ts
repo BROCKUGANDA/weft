@@ -15,6 +15,8 @@ export interface ConnectorCatalogEntry {
     docsUrl: string;
   };
   requiresCredential: boolean;
+  /** Optional unauthenticated GET endpoint used by `ConnectorsService.test` to prove reachability. */
+  probeUrl?: string;
   rateLimit?: { requestsPerMinute: number; burst: number };
   capabilities: ConnectorCapability[];
 }
@@ -37,6 +39,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorCatalogEntry[] = [
     category: 'developer_tools',
     auth: { kind: 'api_key', scopes: ['repo:read', 'repo:write'], docsUrl: 'https://docs.github.com/rest' },
     requiresCredential: true,
+    probeUrl: 'https://api.github.com/',
     rateLimit: { requestsPerMinute: 60, burst: 20 },
     capabilities: [
       {
@@ -83,6 +86,7 @@ export const CONNECTOR_CATALOG: readonly ConnectorCatalogEntry[] = [
     category: 'developer_tools',
     auth: { kind: 'api_key', scopes: ['read_api', 'write_api'], docsUrl: 'https://docs.gitlab.com/ee/api/' },
     requiresCredential: true,
+    probeUrl: 'https://gitlab.com/api/v4/',
     rateLimit: { requestsPerMinute: 60, burst: 20 },
     capabilities: [
       {

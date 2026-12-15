@@ -1,4 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import Redis from 'ioredis';
 import { logger } from './logger';
 import { WeftException } from './weft-error';
 
@@ -21,8 +22,12 @@ export class RateLimitGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
+    // Guard order is Auth → Tenant → RateLimit, so an authenticated
+    // principal (or its tenant) is available here; IP is the last resort
+    // for genuinely public routes.
     const principal =
       (request['weft.auth'] as { userId?: string } | undefined)?.userId ??
+      (request['weft.tenant'] as { organizationId?: string } | undefined)?.organizationId ??
       request.ip ??
       'anonymous';
     const routeClass = request.routeKey ?? (request.url ?? '').split('?')[0] ?? 'unknown';
@@ -45,13 +50,21 @@ export class RateLimitGuard implements CanActivate {
         return true;
       } catch (error) {
         if (error instanceof WeftException) throw error;
-        logger.warn({ error }, 'Redis rate limiter unavailable — falling back to memory');
+        logger.warn(
+          { event: 'rate_limit_redis_fallback', err: error instanceof Error ? error.message : String(error) },
+          'Redis rate limiter unavailable — falling back to memory',
+        );
       }
     }
 
     const now = Date.now();
     const bucket = this.buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
+      if (this.buckets.size > 10_000) {
+        for (const [candidate, candidateBucket] of this.buckets) {
+          if (candidateBucket.resetAt <= now) this.buckets.delete(candidate);
+        }
+      }
       this.buckets.set(key, { count: 1, resetAt: now + 60000 });
       return true;
     }
@@ -68,19 +81,14 @@ function lazyRedis(): {
   expire: (key: string, s: number) => Promise<unknown>;
   pttl: (key: string) => Promise<number>;
 } {
-  // Deferred import keeps the memory driver usable without a Redis install.
-  let client: unknown = null;
-  const connect = () => {
+  // Deferred connect keeps the memory driver usable without a running
+  // Redis; the ioredis module itself is a static dependency.
+  let client: Redis | null = null;
+  const connect = (): Redis => {
     if (!client) {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const Redis = require('ioredis');
       client = new Redis(process.env.WEFT_REDIS_URL!);
     }
-    return client as {
-      incr: (key: string) => Promise<number>;
-      expire: (key: string, s: number) => Promise<unknown>;
-      pttl: (key: string) => Promise<number>;
-    };
+    return client;
   };
   return {
     incr: (key) => connect().incr(key),

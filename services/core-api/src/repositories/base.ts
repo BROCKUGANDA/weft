@@ -6,8 +6,9 @@ import type { ListQuery, TenantStore } from './store';
  * Base class for every tenant-scoped repository.
  *
  * All access funnels through `organizationId`-filtered store calls, and
- * `require()` converts a cross-tenant hit into `WEFT-PERM-001` — tenant
- * isolation lives here, not in the controllers.
+ * `require()` makes cross-tenant hits indistinguishable from missing rows
+ * (identical 404 `WEFT-DATA-002`) — tenant isolation lives here, not in
+ * the controllers.
  */
 export abstract class BaseTenantRepository<T extends { id: string; organizationId: string }> {
   protected constructor(
@@ -30,16 +31,15 @@ export abstract class BaseTenantRepository<T extends { id: string; organizationI
   }
 
   /**
-   * Fetch or throw: not found → `WEFT-DATA-002` (404); exists in another
-   * organization → `WEFT-PERM-001` (403).
+   * Fetch or throw. Nonexistent and cross-tenant rows are indistinguishable:
+   * both yield the identical 404 `WEFT-DATA-002` envelope, so tenant
+   * membership of an id cannot be enumerated. (The correlation id assigned
+   * by middleware is the only permitted difference between the two cases.)
    */
   async require(id: string, organizationId: string): Promise<T> {
     const anyRow = await this.store.getAny<T>(this.table, id);
-    if (!anyRow) {
-      throw WeftException.notFound(`${this.table} ${id} not found`);
-    }
-    if (anyRow.organizationId !== organizationId) {
-      throw WeftException.crossTenant();
+    if (!anyRow || anyRow.organizationId !== organizationId) {
+      throw WeftException.notFound(`${this.table} not found`);
     }
     return anyRow;
   }

@@ -35,13 +35,16 @@ OIDC through `WEFT_OIDC_ISSUER`, `WEFT_OIDC_AUDIENCE` and `WEFT_JWT_SECRET`.
 
 ## Security model
 
-- Global guards, in order: rate limit → authentication → tenant scope.
+- Global guards, in order: authentication → tenant scope → rate limit.
 - Every tenant-owned repository query includes `organization_id`; RLS is a second
   independent layer in `migrations/0003_rls_and_audit.sql`.
 - `WeftException` + the global filter produce the canonical error envelope with
   `code`, `severity`, `correlationId`, `occurredAt`, `retryable` and `recovery`.
 - Secrets are written through `SecretStore` and never returned by any endpoint;
   only metadata and a fingerprint are exposed.
+  The default store is in-memory plaintext (dev/test only; production boot
+  logs a loud warning) — configure a vault-backed `SecretStore` for deployed
+  environments. Fingerprints are keyed HMACs under `WEFT_JWT_SECRET`.
 - Approvals bind to an operation fingerprint; a database trigger prevents changing
   the fingerprint after creation.
 - `audit_events` and `workflow_events` are append-only (database triggers).

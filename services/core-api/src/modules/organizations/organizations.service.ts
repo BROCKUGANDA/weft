@@ -46,7 +46,7 @@ export class OrganizationsService {
 
   async create(
     userId: string,
-    input: { name: string; correlationId?: string },
+    input: { name: string; correlationId?: string; role?: OrgRole },
   ): Promise<OrganizationRecord> {
     const base = slugify(input.name);
     let slug = base;
@@ -69,10 +69,10 @@ export class OrganizationsService {
     organization.organizationId = organization.id;
     const saved = await this.repository.insertOrganization(organization);
     await this.repository.insertMembership({
-      id: `mem_${ulid()}`,
+      id: `mbr_${ulid()}`,
       organizationId: saved.id,
       userId,
-      role: 'owner',
+      role: input.role ?? 'owner',
       createdAt: new Date().toISOString(),
     });
     await this.audit.append(
@@ -151,7 +151,7 @@ export class OrganizationsService {
       });
     }
     const membership = await this.repository.insertMembership({
-      id: `mem_${ulid()}`,
+      id: `mbr_${ulid()}`,
       organizationId,
       userId: input.userId,
       role: input.role,

@@ -8,6 +8,8 @@ import { AppModule } from './app.module';
 import { correlationMiddleware } from './common/correlation.middleware';
 import { WeftExceptionFilter } from './common/weft-exception.filter';
 import { logger } from './common/logger';
+import { TokenService } from './common/token.service';
+import { resolveDriverName } from './repositories/store';
 
 /**
  * WEFT Core API bootstrap.
@@ -18,6 +20,14 @@ import { logger } from './common/logger';
  * - graceful shutdown so in-flight durable operations are not abandoned
  */
 async function bootstrap(): Promise<void> {
+  // Fail closed before anything listens: a missing/short JWT secret (or the
+  // old development default) aborts boot without printing any secret value.
+  TokenService.assertConfigured();
+  if (resolveDriverName() === 'memory' && process.env.NODE_ENV === 'production') {
+    logger.warn(
+      'DATA_DRIVER=memory in production: all state is in-process and lost on restart — configure DATA_DRIVER=postgres',
+    );
+  }
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'log'],
   });
@@ -28,13 +38,23 @@ async function bootstrap(): Promise<void> {
   app.use(cookieParser());
   app.use(
     helmet({
-      contentSecurityPolicy: false, // API only; no rendered HTML
+      // JSON API only: no rendered HTML, so nothing may load from anywhere.
+      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"] } },
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
+  const corsOrigins = (
+    process.env.WEFT_CORS_ORIGINS ??
+    process.env.WEFT_CORS_ORIGIN ??
+    (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000')
+  )
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
   app.enableCors({
-    origin: (process.env.WEFT_CORS_ORIGIN ?? 'http://localhost:3000').split(','),
-    credentials: true,
+    origin: corsOrigins,
+    // Credentialed CORS only for an explicit allow-list without a wildcard.
+    credentials: corsOrigins.length > 0 && !corsOrigins.includes('*'),
   });
   // Request validation is performed by ZodValidationPipe on each route using
   // @weft/validation-schemas — a global class-validator pipe would be a second,

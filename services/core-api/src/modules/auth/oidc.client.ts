@@ -81,6 +81,17 @@ export class JoseOidcClient implements OidcClient {
   }
 
   async exchangeAuthorizationCode(input: { code?: string; redirectUri?: string }): Promise<OidcProfile> {
+    // Redirect URIs are allow-listed (`WEFT_OIDC_REDIRECT_URIS`, comma list):
+    // an unlisted URI is rejected before any code leaves the browser flow.
+    if (input.redirectUri) {
+      const allowed = (process.env.WEFT_OIDC_REDIRECT_URIS ?? '')
+        .split(',')
+        .map((uri) => uri.trim())
+        .filter(Boolean);
+      if (allowed.length > 0 && !allowed.includes(input.redirectUri)) {
+        throw WeftException.unauthorized('OIDC redirect_uri is not allow-listed', 'WEFT-AUTH-001');
+      }
+    }
     const { tokenEndpoint } = await this.discover();
     if (!input.code) {
       throw WeftException.invalid('OIDC sign-in requires an authorization code', 'WEFT-DATA-001');
@@ -114,7 +125,7 @@ export class JoseOidcClient implements OidcClient {
     const JWKS = createRemoteJWKSet(new URL(jwksUri));
     const { payload } = await jwtVerify(idToken, JWKS, {
       issuer,
-      audience: this.clientId,
+      audience: process.env.WEFT_OIDC_AUDIENCE ?? this.clientId,
     });
     const subject = payload.sub;
     const email = payload.email;
@@ -130,8 +141,16 @@ export class JoseOidcClient implements OidcClient {
 }
 
 export function createOidcClient(): OidcClient {
+  // Dev auth is opt-in, never the silent default: it requires the explicit
+  // `WEFT_DEV_AUTH=true` flag and is refused outright in production.
+  if (process.env.WEFT_DEV_AUTH === 'true') {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('WEFT_DEV_AUTH must not be enabled in production');
+    }
+    return new DevOidcClient();
+  }
   if (process.env.WEFT_OIDC_ISSUER) {
     return new JoseOidcClient();
   }
-  return new DevOidcClient();
+  throw new Error('WEFT_OIDC_ISSUER or WEFT_DEV_AUTH=true is required');
 }

@@ -133,8 +133,19 @@ describe('WEFT Core API (in-memory driver)', () => {
       .get(`/api/v1/workspaces/${workspaceId}`)
       .set('Authorization', `Bearer ${otherToken}`)
       .set('x-organization-id', otherOrgId)
-      .expect(403);
-    expect(response.body.error.code).toBe('WEFT-PERM-001');
+      .expect(404);
+    expect(response.body.error.code).toBe('WEFT-DATA-002');
+
+    // No tenant enumeration: a random (nonexistent) workspace id is
+    // indistinguishable from another tenant's workspace — same status,
+    // code and message (only the correlation id may differ).
+    const missing = await http
+      .get('/api/v1/workspaces/wsp_01J00000000000000000000000')
+      .set('Authorization', `Bearer ${otherToken}`)
+      .set('x-organization-id', otherOrgId)
+      .expect(404);
+    expect(missing.body.error.code).toBe(response.body.error.code);
+    expect(missing.body.error.message).toBe(response.body.error.message);
   });
 
   it('never exposes credential secrets through the connector API', async () => {

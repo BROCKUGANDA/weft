@@ -28,6 +28,10 @@ export interface ConnectorTestResult {
   latencyMs: number;
   checkedAt: string;
   detail: string;
+  /** True only when a real probe GET was issued to the provider endpoint. */
+  checked?: boolean;
+  /** Probe outcome when `checked` is true. */
+  reachable?: boolean;
 }
 
 export interface ConnectorUsage {
@@ -160,19 +164,43 @@ export class ConnectorsService {
     const started = Date.now();
     const hasSecret =
       (await this.secretStore.get({ organizationId: tenant.organizationId, connectorId })) !== null;
-    const ok = entry ? !entry.requiresCredential || hasSecret : false;
+    const credentialOk = entry ? !entry.requiresCredential || hasSecret : false;
+    // Honest probing: only a real GET to a declared probeUrl may claim the
+    // endpoint was checked. Without one we report credential presence only.
+    let checked = false;
+    let reachable: boolean | undefined;
+    if (entry?.probeUrl) {
+      checked = true;
+      try {
+        const probe = await fetch(entry.probeUrl, {
+          method: 'GET',
+          signal: AbortSignal.timeout(3000),
+        });
+        reachable = probe.status < 500;
+      } catch {
+        reachable = false;
+      }
+    }
+    const ok = credentialOk && (checked ? reachable === true : true);
     const result: ConnectorTestResult = {
       connectorId,
       ok,
       latencyMs: Date.now() - started,
       checkedAt: new Date().toISOString(),
-      detail: ok
-        ? entry && entry.requiresCredential
-          ? 'Credential material present; provider endpoint reachable in preflight'
-          : 'Credentialless provider; preflight passed'
-        : entry && entry.requiresCredential
-          ? 'Credential material missing — reconnect the provider'
-          : `Provider ${instance.provider} is not in the catalog`,
+      checked,
+      ...(reachable !== undefined ? { reachable } : {}),
+      detail:
+        !entry
+          ? `Provider ${instance.provider} is not in the catalog`
+          : entry.requiresCredential && !hasSecret
+            ? 'Credential material missing — reconnect the provider'
+            : checked
+              ? reachable
+                ? `Provider endpoint ${entry.probeUrl} reachable`
+                : `Provider endpoint ${entry.probeUrl} unreachable`
+              : entry.requiresCredential
+                ? 'credential present; provider endpoint not probed'
+                : 'credentialless provider; endpoint not probed',
     };
     await this.audit.append(tenant.organizationId, {
       actorId: tenant.userId,

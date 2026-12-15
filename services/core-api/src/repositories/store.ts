@@ -27,6 +27,12 @@ export interface TenantStore {
   readonly driver: 'memory' | 'postgres';
   /** Insert or replace a full record. */
   put<T extends { id: string }>(table: string, record: T): Promise<void>;
+  /**
+   * Atomic insert-if-absent by id: resolves `true` when the record was
+   * inserted (the caller won the claim), `false` when the id already existed
+   * (no overwrite). Used for idempotency claims.
+   */
+  putIfAbsent<T extends { id: string }>(table: string, record: T): Promise<boolean>;
   /** Read by id, optionally tenant-scoped. */
   get<T>(table: string, id: string, organizationId?: string): Promise<T | null>;
   /** Read by id ignoring tenant (used to distinguish 404 from 403 cross-tenant). */
@@ -62,6 +68,15 @@ export class MemoryStore implements TenantStore {
 
   async put<T extends { id: string }>(table: string, record: T): Promise<void> {
     this.table(table).set(record.id, structuredClone(record) as Record<string, unknown>);
+  }
+
+  async putIfAbsent<T extends { id: string }>(table: string, record: T): Promise<boolean> {
+    // Synchronous check-and-set: no await between the check and the set, so
+    // concurrent callers on this event loop cannot both win the claim.
+    const tableRef = this.table(table);
+    if (tableRef.has(record.id)) return false;
+    tableRef.set(record.id, structuredClone(record) as Record<string, unknown>);
+    return true;
   }
 
   async get<T>(table: string, id: string, organizationId?: string): Promise<T | null> {

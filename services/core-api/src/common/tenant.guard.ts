@@ -1,6 +1,5 @@
 import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { TokenService } from './token.service';
 import { PUBLIC_KEY, ROLE_KEY, roleSatisfies, TENANTLESS_KEY } from './auth.guard';
 import { WeftException } from './weft-error';
 import type { TenantStore } from '../repositories/store';
@@ -69,10 +68,6 @@ export class TenantGuard implements CanActivate {
     const membershipFor = (organizationId: string) =>
       memberships.find((m) => m.organizationId === organizationId);
 
-    const deny = (message: string) => {
-      throw WeftException.crossTenant(message);
-    };
-
     if (tenantless) {
       if (requiredRole && requiredRole !== 'any') {
         const best = memberships.some((m) => roleSatisfies(m.role, requiredRole));
@@ -93,14 +88,14 @@ export class TenantGuard implements CanActivate {
     } else if (body?.workspaceId && typeof body.workspaceId === 'string') {
       const workspace = await this.store.get<{ organizationId: string }>('workspaces', body.workspaceId);
       if (!workspace) {
-        throw WeftException.notFound(`Workspace ${body.workspaceId} not found`, 'WEFT-DATA-002');
+        throw WeftException.notFound('Workspace not found', 'WEFT-DATA-002');
       }
       organizationId = workspace.organizationId;
       workspaceId = body.workspaceId;
     } else if (params?.workspaceId) {
       const workspace = await this.store.get<{ organizationId: string }>('workspaces', params.workspaceId);
       if (!workspace) {
-        throw WeftException.notFound(`Workspace ${params.workspaceId} not found`, 'WEFT-DATA-002');
+        throw WeftException.notFound('Workspace not found', 'WEFT-DATA-002');
       }
       organizationId = workspace.organizationId;
       workspaceId = params.workspaceId;
@@ -119,7 +114,12 @@ export class TenantGuard implements CanActivate {
 
     const membership = membershipFor(organizationId!);
     if (!membership) {
-      throw WeftException.crossTenant(`No membership in organization ${organizationId}`);
+      // No tenant enumeration: a non-member organization/workspace looks
+      // exactly like a nonexistent one (identical 404 envelope).
+      throw WeftException.notFound(
+        workspaceId ? 'Workspace not found' : 'Organization not found',
+        'WEFT-DATA-002',
+      );
     }
 
     if (requiredRole && requiredRole !== 'any' && !roleSatisfies(membership.role, requiredRole)) {

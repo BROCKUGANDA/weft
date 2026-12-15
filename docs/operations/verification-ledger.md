@@ -73,3 +73,39 @@ Disk note (2026-12-15): drive D: reached 100% during baseline installs
 (1.5–4.7G free of 80G thereafter). Regenerable artifacts within WEFT were
 removed (`.next`); no non-WEFT user data was touched. Installs/builds must
 stay lean until the operator frees D: space.
+
+## Phase 1 — Backend security defaults + Postgres correctness (2026-12-15)
+
+Substitutions recorded:
+
+- OIDC auto-org role: the plan said role `member`, but `member` is not a
+  canonical `OrgRole` (`owner|admin|operator|reviewer|viewer` in
+  `@weft/shared-types`, enforced by the 0001 DB CHECK). Auto-created OIDC
+  organizations therefore grant the least-privilege canonical `viewer` role.
+- Migration 0004 is auto-discovered by both runners
+  (`services/core-api/scripts/migrate.mjs` reads `migrations/*.sql`;
+  `infrastructure/database/migrate.sh` finds `*.sql`), so no runner edit was
+  needed. `context_chunks` (in the schema map, absent from 0001) is created
+  with the same minimal shape as the other new tables.
+- Idempotency claim ids follow the plan formula (method/path/key); a claim
+  owned by another organization is answered 409, never replayed cross-tenant.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| core typecheck | `npm run typecheck -w services/core-api` | PASS | After TokenService rewrite (jose 5 `currentDate` instead of nonexistent `ignoreExpiration`). Locally required rebuilding `@weft/shared-types` dist first (stale untracked dist shadowed src types) |
+| core jest | `npm test -w services/core-api` | PASS | validator + guards (principal keying, >10,000 eviction) + token-service (fail-closed, round-trip) + api.e2e (incl. cross-tenant == nonexistent workspace, both 404 WEFT-DATA-002 same message) PASS; postgres-store 3 tests SKIP (no `DATABASE_URL`); idempotency 3/3 PASS on isolated rerun (concurrent duplicate executes once, replay verbatim, claim released on handler error) |
+| core lint (direct) | `node ../../node_modules/eslint/bin/eslint.js "src/**/*.ts" "test/**/*.ts"` (cwd core-api) | PASS | 0 errors, 13 warnings (pre-existing unused-var warnings). Root `npm run lint` cannot nest under the local Node 22 zip layout (`npm-prefix.js` shim fails with this repo path); direct binary used locally. Fixed during this phase: `require('ioredis')` → static import (was the only error) |
+| fail-closed boot | built core-api, `NODE_ENV=production`, no `WEFT_JWT_SECRET` | PENDING-ROW | appended when build completes in this phase |
+| fail-closed boot (executed) | `NODE_ENV=production node services/core-api/dist/src/main.js` (no secret) | PASS | Exit 1 before listening; log contains `WEFT_JWT_SECRET is required (min 32 chars)` and no secret value |
+| positive boot + health | built core-api with generated secret + `WEFT_DEV_AUTH=true`, `GET /api/v1/platform/health` | PASS | HTTP 200 unauthenticated (`@Public()` health; diagnostics remains admin-only) with `auth.secretConfigured/devAuthEnabled` and `temporal.reachable` fields |
+
+## Phase 2 — Vocabulary & error taxonomy parity (2026-12-15)
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| parity script | `node scripts/check-vocabulary-parity.mjs` | PASS | 37 id prefixes, 31 error codes, 31 HTTP mappings, visual/connectivity enums match TS↔Python |
+| parity deliberate break | break one Python prefix (`agt`→`xxx`), rerun, restore | PASS | Script exited 1 naming `ID_PREFIXES: agent TS=agt Python=xxx`; restored file passes again |
+| ids test | `node --test --experimental-strip-types packages/shared-types/test/ids.test.ts` | PASS | 5/5: every kind round-trips `makeId`/`isWeftId`/`idKind`; membership `mbr` ≠ memoryRecord `mem`; `fingerprintOperation` deterministic, order-sensitive, matches `node:crypto` SHA-256 (pure-TS implementation in ids.ts, browser-safe) |
+| python tests (full) | `services/agent-runtime/.venv/Scripts/python.exe -m pytest -q` | PASS | 132 passed (canonical code remaps: permission-denied → WEFT-PERM-001, tool timeout → WEFT-TOOL-003, graph cycle → WEFT-GRAPH-002) |
+| connector tests | `node --test test/executor.test.ts` (connector-runtime) | PASS | 13/13 under Node 22.24 plain (strip-types default-on); output-schema mismatch now WEFT-TOOL-003 |
+| connector + workflow typecheck | `npm run typecheck -w @weft/connector-runtime` / `-w @weft/workflow-engine` | PASS | |

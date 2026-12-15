@@ -29,7 +29,9 @@ import { PlatformModule } from './modules/platform/platform.module';
 /**
  * WEFT Core API root module.
  *
- * The global guards are ordered: rate limit → authentication → tenant scope.
+ * The global guards are ordered: authentication → tenant scope → rate limit.
+ * Nest runs `APP_GUARD` providers in registration order, so the rate limiter
+ * keys on the authenticated principal (never on anonymous traffic first).
  * Together with the global exception filter they enforce the same contract for
  * every endpoint, so a new controller cannot accidentally skip authorization.
  */
@@ -57,9 +59,9 @@ import { PlatformModule } from './modules/platform/platform.module';
   ],
   providers: [
     TokenService,
-    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_FILTER, useClass: WeftExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],

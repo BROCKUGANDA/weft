@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
-import { WeftException } from './weft-error';
+import { logger } from './logger';
 
 export interface AccessTokenClaims {
   userId: string;
@@ -10,16 +11,50 @@ export interface AccessTokenClaims {
   expired?: boolean;
 }
 
+const FORBIDDEN_DEV_SECRET = 'weft-development-secret-do-not-use-in-production';
+
+let ephemeralTestSecret: string | null = null;
+
+/**
+ * Resolves the JWT signing secret fail-closed. `WEFT_JWT_SECRET` is required
+ * (min 32 chars, never the old development default) in every environment
+ * except `NODE_ENV==='test'`, where an ephemeral per-process secret is
+ * generated once so unit/e2e suites can sign and verify without a configured
+ * secret. The thrown message never contains a secret value.
+ */
+export function resolveJwtSecret(): string {
+  const configured = process.env.WEFT_JWT_SECRET;
+  if (configured && configured.length >= 32 && configured !== FORBIDDEN_DEV_SECRET) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'test') {
+    if (!ephemeralTestSecret) {
+      ephemeralTestSecret = randomBytes(32).toString('hex');
+      logger.warn('WEFT_JWT_SECRET unset in test mode; using an ephemeral per-process secret');
+    }
+    return ephemeralTestSecret;
+  }
+  throw new Error('WEFT_JWT_SECRET is required (min 32 chars)');
+}
+
+/** True when a real (non-ephemeral) JWT secret is configured. Used by health. */
+export function jwtSecretConfigured(): boolean {
+  const configured = process.env.WEFT_JWT_SECRET;
+  return Boolean(configured && configured.length >= 32 && configured !== FORBIDDEN_DEV_SECRET);
+}
+
 /**
  * Signs and verifies the short-lived access token. The secret comes from
- * `WEFT_JWT_SECRET` (required for the postgres driver); tokens never carry
- * secrets and are never logged (pino redaction covers `authorization`).
+ * `WEFT_JWT_SECRET` (required, min 32 chars; see `resolveJwtSecret`); tokens
+ * never carry secrets and are never logged (pino redaction covers
+ * `authorization`).
  */
 @Injectable()
 export class TokenService {
-  private readonly secret = new TextEncoder().encode(
-    process.env.WEFT_JWT_SECRET ?? 'weft-development-secret-do-not-use-in-production',
-  );
+  private get secret(): Uint8Array {
+    return new TextEncoder().encode(resolveJwtSecret());
+  }
+
   private readonly ttlSeconds = Number(process.env.WEFT_ACCESS_TOKEN_TTL_SECONDS ?? 900);
 
   async signAccessToken(claims: Omit<AccessTokenClaims, 'expired'>): Promise<string> {
@@ -52,9 +87,12 @@ export class TokenService {
     } catch (error) {
       if (error instanceof Error && error.name === 'JWTExpired') {
         try {
+          // jose 5 has no `ignoreExpiration` option; pinning `currentDate`
+          // to the epoch keeps signature + issuer verification while making
+          // the (already past) `exp` claim compare as not-yet-expired.
           const { payload } = await jwtVerify(token, this.secret, {
             issuer: 'weft-core-api',
-            ignoreExpiration: true,
+            currentDate: new Date(0),
           });
           if (!payload.sub || !payload.jti) return null;
           return {
@@ -76,10 +114,12 @@ export class TokenService {
     return this.ttlSeconds * 1000;
   }
 
-  /** Ensures the guard never fails silently at boot when a real secret is required. */
+  /**
+   * Fail-closed boot gate: throws (without printing any secret value) unless
+   * a real `WEFT_JWT_SECRET` is configured. Called first in `bootstrap()`;
+   * in test mode `resolveJwtSecret` yields the ephemeral secret instead.
+   */
   static assertConfigured(): void {
-    if (!process.env.WEFT_JWT_SECRET && process.env.DATA_DRIVER === 'postgres') {
-      throw WeftException.internal('WEFT_JWT_SECRET must be set when DATA_DRIVER=postgres');
-    }
+    resolveJwtSecret();
   }
 }

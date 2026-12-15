@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { createHash, createHmac } from 'node:crypto';
 import type { WorkflowEdge, WorkflowGraph, WorkflowNode, WorkflowVersion } from '@weft/shared-types';
 import { STORE, type TenantStore } from '../../repositories/store.symbol';
+import { resolveJwtSecret } from '../../common/token.service';
 import type { ListQuery } from '../../repositories/store';
 import type { PageRequest, PageResult } from '../../common/pagination';
 import { decodeCursor, encodeCursor } from '../../common/pagination';
@@ -41,7 +42,9 @@ export function graphContentHash(graph: WorkflowGraph): string {
 }
 
 export function bundleSignature(workflowVersionId: string, contentHash: string): string {
-  const secret = process.env.WEFT_BUNDLE_SECRET ?? process.env.WEFT_JWT_SECRET ?? 'weft-development-secret-do-not-use-in-production';
+  // Fail-closed like the JWT secret: explicit bundle secret, else the
+  // (min-32-chars) JWT secret, else the same throw — never a dev default.
+  const secret = process.env.WEFT_BUNDLE_SECRET ?? resolveJwtSecret();
   return createHmac('sha256', secret).update(`${workflowVersionId}:${contentHash}`).digest('hex');
 }
 

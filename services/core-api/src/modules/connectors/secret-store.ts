@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import { logger } from '../../common/logger';
+import { resolveJwtSecret } from '../../common/token.service';
 
 export interface SecretRef {
   organizationId: string;
@@ -20,9 +22,13 @@ export interface SecretStore {
   fingerprint(secret: string): string;
 }
 
-/** Deterministic non-reversible fingerprint used in metadata responses. */
+/**
+ * Deterministic non-reversible fingerprint used in metadata responses.
+ * Keyed HMAC-SHA256 under the fail-closed JWT secret (never a bare hash of
+ * the credential, which would be dictionary-attackable), first 32 hex chars.
+ */
 export function fingerprint(secret: string): string {
-  return `fp_${createHash('sha256').update(secret).digest('hex').slice(0, 16)}`;
+  return `fp_${createHmac('sha256', resolveJwtSecret()).update(secret).digest('hex').slice(0, 32)}`;
 }
 
 @Injectable()
@@ -88,7 +94,15 @@ export class EnvSecretStore implements SecretStore {
 }
 
 export function createSecretStore(): SecretStore {
-  return process.env.WEFT_SECRET_DRIVER === 'env' ? new EnvSecretStore() : new InMemorySecretStore();
+  const store = process.env.WEFT_SECRET_DRIVER === 'env' ? new EnvSecretStore() : new InMemorySecretStore();
+  if (store instanceof InMemorySecretStore && process.env.NODE_ENV === 'production') {
+    // Loud by design: plaintext in-process storage is dev/test only. No KMS
+    // adapter is built in this pass — configure a vault-backed store.
+    logger.warn(
+      'WEFT secret store is in-memory (plaintext) — configure a vault-backed store',
+    );
+  }
+  return store;
 }
 
 export const WEFT_SECRET_STORE = 'WEFT_SECRET_STORE';

@@ -105,11 +105,9 @@ export class WorkspacesService {
 
   async requireWorkspace(organizationId: string, workspaceId: string): Promise<WorkspaceRecord> {
     const anyWorkspace = await this.repository.findAny(workspaceId);
-    if (!anyWorkspace) {
-      throw WeftException.notFound(`Workspace ${workspaceId} not found`);
-    }
-    if (anyWorkspace.organizationId !== organizationId) {
-      throw WeftException.crossTenant();
+    // Cross-tenant and nonexistent workspaces are indistinguishable (404).
+    if (!anyWorkspace || anyWorkspace.organizationId !== organizationId) {
+      throw WeftException.notFound('Workspace not found');
     }
     return anyWorkspace;
   }

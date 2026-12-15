@@ -10,6 +10,14 @@ import { camelToSnake, isScalarColumn, scalarColumns } from './schema-map';
  * security (`current_setting('app.organization_id')`) provides a second,
  * database-enforced tenant wall beneath the repository layer.
  */
+/**
+ * Tables with no tenant RLS policy (see migration 0003): their rows are
+ * written under the record's own organization scope (or `''` when the record
+ * carries none), never under a wildcard. Every other table is written under
+ * its record's `organization_id`, so the RLS policy sees the owning tenant.
+ */
+export const GLOBAL_TABLES: readonly string[] = ['users', 'organizations', 'tool_definitions'];
+
 export class PostgresStore implements TenantStore {
   readonly driver = 'postgres' as const;
   private readonly pool: Pool;
@@ -65,6 +73,16 @@ export class PostgresStore implements TenantStore {
     return { columns, values, data };
   }
 
+  /**
+   * RLS scope for a write: always the record's own organization (`''` only
+   * when the record carries none, which only global tables do). Tenant
+   * tables and `GLOBAL_TABLES` share this rule; the const above documents
+   * which tables have no RLS policy behind it.
+   */
+  private writeScope(record: Record<string, unknown>): string {
+    return typeof record.organizationId === 'string' ? record.organizationId : '';
+  }
+
   async put<T extends { id: string }>(table: string, record: T): Promise<void> {
     const { columns, values, data } = this.toParams(table, record as Record<string, unknown>);
     const all = ['id', 'organization_id', ...columns, 'data'];
@@ -74,7 +92,23 @@ export class PostgresStore implements TenantStore {
       .filter((c) => c !== 'id')
       .map((c, i) => `${c} = $${i + 2}`);
     const sql = `INSERT INTO ${table} (${all.join(', ')}) VALUES (${placeholders.join(', ')}) ON CONFLICT (id) DO UPDATE SET ${updates.join(', ')}`;
-    await this.withClient('*', () => this.pool.query(sql, params).then(() => undefined));
+    // Execute on the RLS-scoped client for the record's own organization —
+    // never on the pool under a wildcard scope (which bypassed RLS).
+    await this.withClient(this.writeScope(record as Record<string, unknown>), (client) =>
+      client.query(sql, params).then(() => undefined),
+    );
+  }
+
+  async putIfAbsent<T extends { id: string }>(table: string, record: T): Promise<boolean> {
+    const { columns, values, data } = this.toParams(table, record as Record<string, unknown>);
+    const all = ['id', 'organization_id', ...columns, 'data'];
+    const placeholders = all.map((_, i) => `$${i + 1}`);
+    const params = [record.id, (record as Record<string, unknown>).organizationId, ...values, JSON.stringify(data)];
+    const sql = `INSERT INTO ${table} (${all.join(', ')}) VALUES (${placeholders.join(', ')}) ON CONFLICT (id) DO NOTHING RETURNING id`;
+    return this.withClient(this.writeScope(record as Record<string, unknown>), async (client) => {
+      const result = await client.query(sql, params);
+      return (result.rowCount ?? 0) > 0;
+    });
   }
 
   async get<T>(table: string, id: string, organizationId?: string): Promise<T | null> {
@@ -143,12 +177,11 @@ export class PostgresStore implements TenantStore {
       }
       params.push(JSON.stringify(data));
       sets.push(`data = data || $${params.length}`);
+      // `organization_id` is never a SET target: the tenant column cannot be
+      // overwritten (the old code wrote `'*'` there). Scoping lives in WHERE.
       const scoped = organizationId !== '*';
-      if (scoped) {
-        params.push(organizationId);
-        sets.push(`organization_id = $${params.length}`);
-      }
-      const sql = `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $1`;
+      if (scoped) params.push(organizationId);
+      const sql = `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $1${scoped ? ' AND organization_id = $2' : ''}`;
       const result = await client.query(sql, params);
       return (result.rowCount ?? 0) > 0;
     });

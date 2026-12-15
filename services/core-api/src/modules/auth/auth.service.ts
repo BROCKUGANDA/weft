@@ -45,7 +45,7 @@ export class AuthService {
     private readonly tokenService: TokenService,
     private readonly organizations: OrganizationsService,
     private readonly audit: AuditService,
-    @Inject('WEFT_OIDC_CLIENT') private readonly oidc: { exchangeAuthorizationCode(input: { code?: string; redirectUri?: string; email?: string; displayName?: string }): Promise<OidcProfile> },
+    @Inject('WEFT_OIDC_CLIENT') private readonly oidc: { mode?: 'dev' | 'oidc'; exchangeAuthorizationCode(input: { code?: string; redirectUri?: string; email?: string; displayName?: string }): Promise<OidcProfile> },
   ) {}
 
   async createSession(
@@ -112,10 +112,15 @@ export class AuthService {
     }
     // Rotate: a refresh token is single-use; the old hash is replaced.
     const nextRefresh = `wrt_${randomBytes(32).toString('base64url')}`;
+    const rotatedExpiresAt = new Date(Date.now() + REFRESH_TTL_DAYS * 86400_000).toISOString();
     await this.repository.patchSession(session.id, {
       refreshTokenHash: hashToken(nextRefresh),
-      expiresAt: new Date(Date.now() + REFRESH_TTL_DAYS * 86400_000).toISOString(),
+      expiresAt: rotatedExpiresAt,
     });
+    // Return the ROTATED session's expiry (re-read after the patch), never
+    // the pre-rotation value.
+    const rotated = await this.repository.findSessionById(session.id);
+    const expiresAt = rotated?.expiresAt ?? rotatedExpiresAt;
     const accessToken = await this.tokenService.signAccessToken({
       userId: user.id,
       sessionId: session.id,
@@ -134,8 +139,8 @@ export class AuthService {
       accessToken,
       refreshToken: nextRefresh,
       tokenType: 'Bearer',
-      expiresAt: session.expiresAt,
-      session: { id: session.id, userId: user.id, createdAt: session.createdAt, expiresAt: session.expiresAt },
+      expiresAt,
+      session: { id: session.id, userId: user.id, createdAt: session.createdAt, expiresAt },
       user: { id: user.id, email: user.email, displayName: user.displayName },
     };
   }
@@ -214,12 +219,34 @@ export class AuthService {
     return this.repository.upsertUser(user);
   }
 
-  /** First sign-in without any membership ⇒ bootstrap a personal organization with owner role. */
+  /**
+   * First sign-in without any membership. Auto-owner-provisioning runs only
+   * in dev-auth mode. An OIDC first sign-in creates an organization (with
+   * the least-privilege `viewer` role) only when
+   * `WEFT_OIDC_AUTO_ORG=true`; otherwise the
+   * sign-in is refused with `WEFT-PERM-001` (no implicit tenant creation).
+   */
   private async ensureDefaultOrganization(user: UserRecord): Promise<void> {
     const memberships = await this.organizations.membershipsOf(user.id);
     if (memberships.length > 0) return;
-    await this.organizations.create(user.id, {
-      name: `${user.displayName}'s organization`,
-    });
+    if (this.oidc.mode === 'dev') {
+      await this.organizations.create(user.id, {
+        name: `${user.displayName}'s organization`,
+      });
+      return;
+    }
+    if (process.env.WEFT_OIDC_AUTO_ORG === 'true') {
+      // `member` is not a canonical OrgRole (owner/admin/operator/reviewer/
+      // viewer; the DB CHECK enforces the same set), so the auto-created
+      // organization grants the least-privilege canonical role instead.
+      await this.organizations.create(user.id, {
+        name: `${user.displayName}'s organization`,
+        role: 'viewer',
+      });
+      return;
+    }
+    throw WeftException.crossTenant(
+      'No organization membership exists for this identity; an administrator must invite the user',
+    );
   }
 }
