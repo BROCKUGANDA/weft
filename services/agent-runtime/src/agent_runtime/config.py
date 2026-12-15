@@ -36,6 +36,12 @@ class RuntimeSettings(BaseSettings):
     planner_model: str = ""
     default_request_timeout_s: float = 120.0
     max_agent_iterations: int = 6
+    #: Shared service token required on /v1/* when set (WEFT_SERVICE_TOKEN).
+    #: Empty = loopback-only operation; non-loopback hosts refuse to start.
+    service_token: str = ""
+    #: Server-side tool allowlist (WEFT_TOOL_ALLOWLIST, JSON list). Empty =
+    #: simulation fixtures only; caller-supplied ids are intersected with it.
+    tool_allowlist: list[str] = Field(default_factory=list)
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:

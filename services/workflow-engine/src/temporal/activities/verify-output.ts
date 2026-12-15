@@ -4,8 +4,8 @@
  * verification is never silently converted into success.
  */
 
-import { classifyActivityError } from './common.ts';
-import type { AgentRuntimeClientLike, ActivityFailure } from './common.ts';
+import { activitySignal, classifyActivityError } from './common.js';
+import type { AgentRuntimeClientLike, ActivityFailure } from './common.js';
 
 export interface VerificationResult {
   passed: boolean;
@@ -32,7 +32,7 @@ export function createVerifyOutputActivity(deps: { agentRuntimeClient: AgentRunt
         runId: request.runId,
         input: { verify: true, criteria: request.criteria, payload: request.payload },
         timeoutMs: request.timeoutMs,
-        signal: request.signal,
+        signal: request.signal ?? activitySignal(),
       });
       if (response.error) {
         return { passed: false, findings: [response.error.message], error: response.error };

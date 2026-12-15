@@ -12,7 +12,7 @@
  * `signalApproval()`; `GET /runs/{id}` uses `getState()`.
  */
 
-import { newWorkflowRunId } from '../ids.ts';
+import { newWorkflowRunId } from '../ids.js';
 import type {
   ControlAction,
   RunHandle,
@@ -20,7 +20,7 @@ import type {
   RunStateSnapshot,
   StartRunRequest,
   WorkflowRunner,
-} from '../types.ts';
+} from '../types.js';
 
 // Structural views over the Temporal client, so this file typechecks without
 // the dependency present and stays honest once it is installed.
@@ -72,6 +72,7 @@ export interface TemporalRunnerOptions {
 export class TemporalWorkflowRunner implements WorkflowRunner {
   private client: TemporalWorkflowClient | undefined;
   private clientPromise: Promise<TemporalWorkflowClient> | undefined;
+  private readonly snapshots = new Map<string, RunStateSnapshot>();
   private readonly options: TemporalRunnerOptions;
 
   constructor(options: TemporalRunnerOptions) {
@@ -105,7 +106,7 @@ export class TemporalWorkflowRunner implements WorkflowRunner {
     if (version.status !== 'published') {
       throw new Error(`WEFT-GRAPH-003: workflow version ${version.id} is not published`);
     }
-    const runId = newWorkflowRunId();
+    const runId = request.runId ?? newWorkflowRunId();
     const client = await this.getClient();
     const handle = await client.start(WORKFLOW_NAME, {
       taskQueue: this.options.taskQueue,
@@ -119,17 +120,39 @@ export class TemporalWorkflowRunner implements WorkflowRunner {
         },
       ],
     });
+    const result = handle.result() as Promise<RunResult>;
+    void result.then((final) => {
+      this.snapshots.set(runId, {
+        runId: final.runId,
+        state: final.state,
+        sequence: this.snapshots.get(runId)?.sequence ?? 0,
+        currentNodeIds: [],
+        costUsd: final.costUsd,
+        tokens: final.tokens,
+        result: final,
+      });
+    }).catch(() => undefined);
     return {
       runId,
-      result: handle.result() as Promise<RunResult>,
-      snapshot: () => this.getState(runId) as RunStateSnapshot,
+      result,
+      // Synchronous snapshot from the local cache (queries are async; the
+      // cache is refreshed by getState() and by terminal results).
+      snapshot: () =>
+        this.snapshots.get(runId) ?? {
+          runId,
+          state: 'queued' as RunStateSnapshot['state'],
+          sequence: 0,
+          currentNodeIds: [],
+          costUsd: 0,
+          tokens: 0,
+        },
     };
   }
 
   async control(
     runId: string,
     action: ControlAction,
-    options?: { checkpointId?: string; reason?: string },
+    options?: { checkpointId?: string; reason?: string; organizationId?: string },
   ): Promise<RunStateSnapshot> {
     const client = await this.getClient();
     const handle = client.getHandle(runId);
@@ -145,6 +168,11 @@ export class TemporalWorkflowRunner implements WorkflowRunner {
       if (!checkpoint || checkpoint.runId !== runId) {
         throw new Error(`WEFT-GRAPH-002: checkpoint ${options.checkpointId} not found for run ${runId}`);
       }
+      if (!options?.organizationId) {
+        throw new Error(
+          'WEFT-GRAPH-002: retry_from_checkpoint requires organizationId from the run record',
+        );
+      }
       // Branching always creates a NEW run id; the source run is cancelled.
       await handle.signal(CONTROL_SIGNAL, { action: 'cancel', reason: 'branched_from_checkpoint' });
       const version = await this.options.loadWorkflowVersion(checkpoint.workflowVersionId);
@@ -157,7 +185,7 @@ export class TemporalWorkflowRunner implements WorkflowRunner {
             version,
             request: {
               workflowVersionId: version.id,
-              organizationId: '',
+              organizationId: options.organizationId,
               workspaceId: version.workspaceId,
               mode: 'prepared',
               inputs: checkpoint.inputs,
@@ -197,10 +225,14 @@ export class TemporalWorkflowRunner implements WorkflowRunner {
     });
   }
 
-  getState(runId: string): RunStateSnapshot | undefined | Promise<RunStateSnapshot | undefined> {
-    const client = this.client;
+  async getState(
+    runId: string,
+  ): Promise<RunStateSnapshot | undefined> {
+    const client = await this.getClient().catch(() => undefined);
     if (!client) return undefined;
     const handle = client.getHandle(runId);
-    return handle.query<RunStateSnapshot>(STATE_QUERY).catch(() => undefined);
+    const snapshot = await handle.query<RunStateSnapshot>(STATE_QUERY).catch(() => undefined);
+    if (snapshot) this.snapshots.set(runId, snapshot);
+    return snapshot;
   }
 }

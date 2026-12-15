@@ -4,11 +4,11 @@
  * in-process doubles, which is what guarantees semantic parity.
  */
 
-export * from './common.ts';
-export * from './invoke-agent.ts';
-export * from './invoke-tool.ts';
-export * from './verify-output.ts';
-export * from './wait-for-approval.ts';
-export * from './persist-payload.ts';
-export * from './record-event.ts';
-export * from './policy-snapshot.ts';
+export * from './common.js';
+export * from './invoke-agent.js';
+export * from './invoke-tool.js';
+export * from './verify-output.js';
+export * from './wait-for-approval.js';
+export * from './persist-payload.js';
+export * from './record-event.js';
+export * from './policy-snapshot.js';

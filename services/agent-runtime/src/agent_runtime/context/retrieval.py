@@ -92,10 +92,15 @@ class ContextRetriever:
     # -- authorization & quality filters --------------------------------------
 
     def _is_authorized(self, document: Document, scope: RetrievalScope) -> bool:
-        """Hard tenant filter: cross-organization access is impossible here."""
+        """Hard tenant filter: cross-organization access is impossible here.
+
+        Fail-closed workspace rule: a document scoped to specific workspaces
+        requires the scope's workspace to be one of them (an empty scope
+        workspace denies); a document with no workspace ids is org-global.
+        """
         if document.organization_id != scope.organization_id:
             return False
-        if document.workspace_ids and scope.workspace_id and scope.workspace_id not in document.workspace_ids:
+        if document.workspace_ids and scope.workspace_id not in document.workspace_ids:
             return False
         if scope.allowed_source_ids is not None and document.id not in scope.allowed_source_ids:
             return False

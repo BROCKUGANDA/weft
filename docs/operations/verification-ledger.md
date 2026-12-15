@@ -143,3 +143,30 @@ Substitutions recorded:
 | workflow tests | `npm test -w @weft/workflow-engine` | PASS | 26/26 before Phase 4 additions |
 | evaluation tests | `npm test -w @weft/evaluation-service` | PASS | 8/8 |
 | typechecks | connector/evaluation/workflow/gateway/core | PASS | All exit 0 after Phase 3 edits |
+
+## Phase 4 — Python runtime + Temporal + realtime-gateway hardening (2026-12-15)
+
+Substitutions recorded:
+
+- Temporal proof fallback (plan contingency): `@temporalio/testing` was not
+  added (its test-server binary download was avoided on a near-full disk).
+  Proof instead: `typecheck:temporal` PASS plus shared-executor tests
+  (`temporal.test.ts`: per-node checkpoint hook + mid-run policy flip) —
+  the Temporal workflow runs the same GraphExecutor/PolicyGuard with
+  activity-backed checkpoints and per-step policy snapshots. Live Temporal
+  execution remains `SKIP-BLOCKED` (no server; Docker absent).
+- Gateway default subscription enforcement: workspace subscriptions require
+  membership; run subscriptions require the run to resolve inside the
+  principal's organization via the org-filtered store query (a brand-new run
+  with no persisted events yet is therefore not yet subscribable).
+- `PostgresEventStore` falls back to direct pool queries when the pool has
+  no `connect()` (test fakes); real `pg` pools use a client with
+  `set_config('app.organization_id')` per operation so RLS applies.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| gateway tests | `npm test -w @weft/realtime-gateway` | PASS | 14/14: fail-closed no-authenticator, cross-org subscribe denied (WEFT-PERM-001), cross-org publish dropped + counted, workspace replay, ack carries runId, heartbeat terminates silent socket, non-monotonic append throws WEFT-SYNC-001 |
+| workflow tests | `npm test -w @weft/workflow-engine` | PASS | 28/28 incl. temporal checkpoint-hook + mid-run policy-flip tests; approval fingerprint mismatch now surfaces WEFT-POLICY-001 |
+| temporal typecheck | `npm run typecheck:temporal -w @weft/workflow-engine` | PASS | Temporal workflow compiles with activity-backed checkpoints, fresh policy per step, no AbortSignal in activity payloads |
+| python tests (full) | `services/agent-runtime/.venv/Scripts/python.exe -m pytest -q` | PASS | 139 passed: service-token 401/allow, execute-without-fingerprint downgrade to prepare, non-loopback refuse-to-start, retrieval workspace fail-closed branches |
+| final typechecks | workflow/core/gateway/connector/evaluation `typecheck` + `typecheck:temporal` | PASS | All exit 0 (event-protocol dist rebuilt for ack `runId`) |

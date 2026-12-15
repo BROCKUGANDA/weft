@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { makeId } from '@weft/shared-types';
 import type { PayloadReference, PayloadReferenceId } from '@weft/shared-types';
-import { ulid } from '../../ids.ts';
+import { ulid } from '../../ids.js';
 
 export interface PayloadStoreLike {
   put(reference: PayloadReference, value: unknown): Promise<void>;

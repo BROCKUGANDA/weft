@@ -85,10 +85,15 @@ test('an approval decision bound to a mismatched fingerprint is ignored', async 
   await waitFor(() => runner.getState(handle.runId)?.state === 'waiting_for_approval');
 
   const wrong = stableHash('totally-different');
-  assert.equal(
-    runner.decideApproval(handle.runId, gate.id, 'approved', { id: 'user-3', role: 'reviewer', fingerprint: wrong }),
-    false,
-    'fingerprint mismatch must not settle the approval',
+  assert.throws(
+    () =>
+      runner.decideApproval(handle.runId, gate.id, 'approved', {
+        id: 'user-3',
+        role: 'reviewer',
+        fingerprint: wrong,
+      }),
+    /WEFT-POLICY-001/,
+    'fingerprint mismatch must surface WEFT-POLICY-001',
   );
   assert.equal(runner.getState(handle.runId)?.state, 'waiting_for_approval');
 });

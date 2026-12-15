@@ -78,6 +78,36 @@ class TestAuthorizationFilters:
         hits = retriever.retrieve("failover audit", corpus_documents, scope(workspace_id=WORKSPACE_ID))
         assert hits == []
 
+    def test_workspace_scoped_document_denied_for_empty_scope_workspace(self, retriever):
+        scoped = Document(
+            id="cdoc_scoped", organization_id=ORG_ID,
+            title="Failover audit scoped record",
+            text="failover completed audit trail scoped to one workspace",
+            quality=1.0, workspace_ids=[WORKSPACE_ID],
+        )
+        hits = retriever.retrieve("failover audit", [scoped], scope(workspace_id=""))
+        assert hits == []
+
+    def test_org_global_document_allowed_for_empty_scope_workspace(self, retriever):
+        global_doc = Document(
+            id="cdoc_global", organization_id=ORG_ID,
+            title="Failover audit global record",
+            text="failover completed audit trail visible org wide",
+            quality=1.0, workspace_ids=[],
+        )
+        hits = retriever.retrieve("failover audit", [global_doc], scope(workspace_id=""))
+        assert hits
+
+    def test_workspace_member_document_allowed(self, retriever):
+        scoped = Document(
+            id="cdoc_member", organization_id=ORG_ID,
+            title="Failover audit member record",
+            text="failover completed audit trail for this workspace",
+            quality=1.0, workspace_ids=[WORKSPACE_ID],
+        )
+        hits = retriever.retrieve("failover audit", [scoped], scope(workspace_id=WORKSPACE_ID))
+        assert hits
+
     def test_quality_floor(self, retriever, corpus_documents):
         for document in corpus_documents:
             document.quality = 0.1

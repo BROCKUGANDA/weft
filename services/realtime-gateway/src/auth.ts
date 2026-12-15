@@ -31,7 +31,47 @@ export const UNAUTHORIZED_FRAME: ServerFrame = {
   retryable: false,
 };
 
-/** Accepts a well-formed non-empty bearer token; real deployments replace this. */
+/**
+ * Builds an authenticator from the `WEFT_GATEWAY_TOKEN_PRINCIPALS` JSON env
+ * value: a map of bearer token → Principal, for the standalone gateway
+ * server. Throws on malformed JSON (fail loud at boot, never silently open).
+ */
+export function createEnvTokenAuthenticator(json: string): AuthenticateFn {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    throw new Error('WEFT_GATEWAY_TOKEN_PRINCIPALS is not valid JSON');
+  }
+  const principals = new Map<string, Principal>();
+  for (const [token, value] of Object.entries(parsed)) {
+    const record = value as Partial<Principal> | null;
+    if (
+      record &&
+      typeof record.userId === 'string' &&
+      typeof record.organizationId === 'string' &&
+      Array.isArray(record.workspaceIds)
+    ) {
+      principals.set(token, {
+        userId: record.userId,
+        organizationId: record.organizationId,
+        workspaceIds: record.workspaceIds.filter((w): w is string => typeof w === 'string'),
+      });
+    }
+  }
+  return (input) => {
+    const token = extractToken(input);
+    return token ? principals.get(token) ?? null : null;
+  };
+}
+
+/**
+ * Accepts a well-formed non-empty bearer token; dev/test only — it grants a
+ * shared anonymous principal and must never be a deployment default.
+ *
+ * @deprecated dev-only test seam; production wiring must supply a real
+ * `authenticate` (core JWT verification or `createEnvTokenAuthenticator`).
+ */
 export function acceptAnyNonEmptyToken(input: SocketAuthInput): Principal | null {
   if (!input.token || input.token.length < 8) return null;
   return {

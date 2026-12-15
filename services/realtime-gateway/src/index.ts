@@ -11,16 +11,16 @@
 
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { Gateway } from './gateway.ts';
-import type { GatewayOptions, GatewaySocket } from './gateway.ts';
-import { InMemoryEventStore, PostgresEventStore, replaySince } from './resume.ts';
-import type { EventStore } from './resume.ts';
-import { SubscriptionRegistry } from './subscription.ts';
-import { HeartbeatManager } from './heartbeat.ts';
-import { acceptAnyNonEmptyToken, extractToken, UNAUTHORIZED_FRAME } from './auth.ts';
-import type { AuthenticateFn, Principal, SocketAuthInput } from './auth.ts';
-import { ackFrame, errorFrame, eventsFrame, parseClientFrame, pingFrame, pongFrame, serializeServerFrame } from './frames.ts';
-import { WS_CLOSE_UNAUTHORIZED } from './gateway.ts';
+import { Gateway } from './gateway.js';
+import type { GatewayOptions, GatewaySocket } from './gateway.js';
+import { InMemoryEventStore, PostgresEventStore, replaySince } from './resume.js';
+import type { EventStore } from './resume.js';
+import { SubscriptionRegistry } from './subscription.js';
+import { HeartbeatManager } from './heartbeat.js';
+import { acceptAnyNonEmptyToken, extractToken, UNAUTHORIZED_FRAME } from './auth.js';
+import type { AuthenticateFn, Principal, SocketAuthInput } from './auth.js';
+import { ackFrame, errorFrame, eventsFrame, parseClientFrame, pingFrame, pongFrame, serializeServerFrame } from './frames.js';
+import { WS_CLOSE_UNAUTHORIZED } from './gateway.js';
 
 export const STREAM_PATH = '/api/v1/stream';
 
@@ -97,16 +97,17 @@ export {
   Gateway,
   GatewaySession,
   WS_CLOSE_UNAUTHORIZED,
-} from './gateway.ts';
-export type { GatewayOptions, GatewaySocket } from './gateway.ts';
-export { SubscriptionRegistry, Subscription, decideDelivery } from './subscription.ts';
-export type { SubscriptionCriteria, DeliveryDecision } from './subscription.ts';
-export { InMemoryEventStore, PostgresEventStore, replaySince } from './resume.ts';
-export type { EventStore, QueryablePool } from './resume.ts';
-export { HeartbeatManager } from './heartbeat.ts';
-export type { HeartbeatOptions } from './heartbeat.ts';
-export { acceptAnyNonEmptyToken, extractToken, UNAUTHORIZED_FRAME } from './auth.ts';
-export type { AuthenticateFn, Principal, SocketAuthInput } from './auth.ts';
+} from './gateway.js';
+export type { GatewayOptions, GatewaySocket } from './gateway.js';
+export { SubscriptionRegistry, Subscription, decideDelivery } from './subscription.js';
+export type { SubscriptionCriteria, DeliveryDecision } from './subscription.js';
+export { InMemoryEventStore, PostgresEventStore, replaySince } from './resume.js';
+export type { EventStore, QueryablePool } from './resume.js';
+export { HeartbeatManager } from './heartbeat.js';
+export type { HeartbeatOptions } from './heartbeat.js';
+export { acceptAnyNonEmptyToken, createEnvTokenAuthenticator, extractToken, UNAUTHORIZED_FRAME } from './auth.js';
+export { createStandaloneServer, startStandaloneGateway, type StandaloneGateway } from './server.js';
+export type { AuthenticateFn, Principal, SocketAuthInput } from './auth.js';
 export {
   ackFrame,
   errorFrame,
@@ -115,5 +116,5 @@ export {
   pingFrame,
   pongFrame,
   serializeServerFrame,
-} from './frames.ts';
+} from './frames.js';
 export type { ClientFrame, ServerFrame, EventEnvelope } from '@weft/event-protocol';

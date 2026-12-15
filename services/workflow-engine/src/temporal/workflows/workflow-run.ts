@@ -26,11 +26,10 @@ import {
 } from '@temporalio/workflow';
 import type { WorkflowVersion } from '@weft/shared-types';
 import type { EventEnvelope } from '@weft/event-protocol';
-import { GraphExecutor } from '../../graph/executor.ts';
-import { RunEventLog } from '../../events/event-log.ts';
-import { PolicyGuard } from '../../policy/policy-guard.ts';
-import { deterministicIdFactory } from '../../ids.ts';
-import { InMemoryCheckpointStore } from '../../checkpoints/checkpoint-store.ts';
+import { GraphExecutor } from '../../graph/executor.js';
+import { RunEventLog } from '../../events/event-log.js';
+import { PolicyGuard } from '../../policy/policy-guard.js';
+import { deterministicIdFactory } from '../../ids.js';
 import type {
   ApprovalOutcome,
   ExecutorControl,
@@ -38,7 +37,8 @@ import type {
   RunResult,
   RunStateSnapshot,
   StartRunRequest,
-} from '../../types.ts';
+  WorkflowCheckpoint,
+} from '../../types.js';
 
 // ---------------------------------------------------------------------------
 // Signals / queries
@@ -81,6 +81,7 @@ const activities = proxyActivities<{
   persistPayload: (request: Record<string, unknown>) => Promise<{ payloadRef: string }>;
   recordEvent: (envelope: EventEnvelope) => Promise<void>;
   policySnapshot: (organizationId: string) => Promise<PolicySnapshot>;
+  saveCheckpoint: (checkpoint: WorkflowCheckpoint) => Promise<void>;
 }>({
   startToCloseTimeout: '10 minutes',
   retry: { maximumAttempts: 3 },
@@ -154,13 +155,11 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
     });
   });
 
-  const policyCache: PolicySnapshot[] = [];
-  const policy = new PolicyGuard(async () => {
-    if (policyCache.length === 0) {
-      policyCache.push(await activities.policySnapshot(spec.request.organizationId));
-    }
-    return policyCache[0]!;
-  });
+  // Fresh policy per consequential step: the host re-reads the current
+  // snapshot (including emergency stop) through the activity every time.
+  const policy = new PolicyGuard(async () =>
+    activities.policySnapshot(spec.request.organizationId),
+  );
 
   // The RunEventLog sequences and validates envelopes deterministically; its
   // sink is the durable recordEvent activity.
@@ -171,7 +170,8 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
       workflowId: spec.version.definitionId,
       workflowVersionId: spec.version.id,
       runId: spec.runId,
-      correlationId: spec.request.correlationId,
+      correlationId:
+        spec.request.correlationId ?? deterministicIdFactory.checkpointId(`corr:${spec.runId}`),
     },
     {
       append: async (envelope) => {
@@ -189,6 +189,7 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
       signal: AbortSignal,
     ): Promise<NormalizedActivityOutput> {
       const nodeRecord = node as { agentVersionId: string; agentId: string; id: string; timeoutMs?: number };
+      void signal; // AbortSignal is not serializable into activities; the activity derives its own from Temporal context.
       return normalizeOutput(
         await activities.invokeAgent({
           agentVersionId: nodeRecord.agentVersionId,
@@ -197,7 +198,6 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
           runId: (ctx as { runId: string }).runId,
           input,
           timeoutMs: nodeRecord.timeoutMs,
-          signal,
         }),
       );
     },
@@ -219,6 +219,7 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
         workspaceId: string;
         correlationId: string;
       };
+      void signal;
       return normalizeOutput(
         await activities.invokeTool({
           toolId: nodeRecord.toolDefinitionId,
@@ -230,7 +231,6 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
           workspaceId: ctxRecord.workspaceId,
           correlationId: ctxRecord.correlationId,
           timeoutMs: nodeRecord.timeoutMs,
-          signal,
         }),
       );
     },
@@ -246,6 +246,7 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
         id: string;
         timeoutMs?: number;
       };
+      void signal;
       return activities.verifyOutput({
         verifierAgentVersionId: nodeRecord.verifierAgentVersionId,
         criteria: nodeRecord.criteria,
@@ -253,7 +254,6 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
         runId: (ctx as { runId: string }).runId,
         nodeId: nodeRecord.id,
         timeoutMs: nodeRecord.timeoutMs,
-        signal,
       });
     },
     async waitForApproval(
@@ -310,7 +310,15 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
     graph: spec.version,
     activities: port as never,
     policy,
-    checkpoints: new InMemoryCheckpointStore(),
+    // Checkpoints persist durably through the saveCheckpoint activity after
+    // every completed node (no in-memory store inside the workflow).
+    checkpoints: {
+      save: async (checkpoint: WorkflowCheckpoint) => {
+        await activities.saveCheckpoint(checkpoint);
+      },
+      list: async () => [],
+      get: async () => undefined,
+    },
     log,
     ids: deterministicIdFactory,
     seedCompletedOutputs: spec.seedCompletedOutputs,
@@ -325,7 +333,8 @@ export async function workflowRun(spec: WorkflowRunSpec): Promise<RunResult> {
     missionId: spec.request.missionId,
     workflowVersionId: spec.version.id,
     workflowDefinitionId: spec.version.definitionId,
-    correlationId: spec.request.correlationId,
+    correlationId:
+      spec.request.correlationId ?? deterministicIdFactory.checkpointId(`corr:${spec.runId}`),
     mode: spec.request.mode,
     createdBy: spec.request.createdBy,
     inputs: spec.request.inputs,

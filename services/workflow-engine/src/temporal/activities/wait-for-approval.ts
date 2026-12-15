@@ -6,7 +6,7 @@
  * prefer store-driven waiting.
  */
 
-import type { ApprovalStoreLike, ApprovalWaitOutcome } from './common.ts';
+import type { ApprovalStoreLike, ApprovalWaitOutcome } from './common.js';
 
 export function createWaitForApprovalActivity(deps: {
   approvalStore: ApprovalStoreLike;

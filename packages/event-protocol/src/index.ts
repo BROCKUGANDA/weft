@@ -92,7 +92,7 @@ export type ClientFrame = z.infer<typeof clientFrameSchema>;
 
 export const serverFrameSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('events'), events: z.array(eventEnvelopeSchema) }),
-  z.object({ kind: z.literal('ack'), sequence: z.number().int().nonnegative() }),
+  z.object({ kind: z.literal('ack'), runId: z.string(), sequence: z.number().int().nonnegative() }),
   z.object({ kind: z.literal('error'), code: z.string(), message: z.string(), retryable: z.boolean() }),
   z.object({ kind: z.literal('ping'), at: z.string().datetime() }),
   z.object({ kind: z.literal('pong'), at: z.string().datetime() }),

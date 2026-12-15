@@ -71,7 +71,7 @@ test('retry exhausted with no handler fails the run', async () => {
   assert.equal(result.state, 'failed');
   assert.equal(activities.toolCalls.length, 2); // 1 initial + 1 retry
   const log = runner.eventLog(handle.runId)!;
-  assert.ok(log.all().some((e) => e.type === 'run.failed' && e.meta?.['code'] === 'WEFT-TOOL-002'));
+  assert.ok(log.all().some((e) => e.type === 'run.failed' && e.meta?.['code'] === 'WEFT-TOOL-003'));
 });
 
 test('retry node establishes a scoped retry policy with fixed backoff', async () => {

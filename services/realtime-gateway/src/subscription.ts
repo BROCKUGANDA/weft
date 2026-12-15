@@ -30,6 +30,11 @@ export class Subscription {
     this.criteria = criteria;
   }
 
+  /** Current subscription criteria (defensive copy). */
+  criteriaSnapshot(): SubscriptionCriteria {
+    return { runIds: [...this.criteria.runIds], workspaceIds: [...this.criteria.workspaceIds] };
+  }
+
   matches(event: EventEnvelope): boolean {
     if (event.runId && this.criteria.runIds.includes(event.runId)) return true;
     if (event.workspaceId && this.criteria.workspaceIds.includes(event.workspaceId)) return true;

@@ -4,7 +4,7 @@
  * evaluation inside the workflow stays deterministic.
  */
 
-import type { PolicySnapshot } from '../../types.ts';
+import type { PolicySnapshot } from '../../types.js';
 
 export function createPolicySnapshotActivity(deps: {
   loadPolicy: (organizationId: string) => Promise<PolicySnapshot>;

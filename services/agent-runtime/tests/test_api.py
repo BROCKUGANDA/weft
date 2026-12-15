@@ -258,3 +258,46 @@ class TestMetrics:
         response = client.get("/metrics")
         assert response.status_code == 200
         assert "weft_http_requests_total" in response.text
+
+
+class TestServiceAuth:
+    @pytest.fixture
+    def secured_client(self) -> TestClient:
+        from agent_runtime.config import RuntimeSettings
+
+        return TestClient(create_app(RuntimeSettings(service_token="test-service-token")))
+
+    def test_v1_without_token_rejected_401(self, secured_client):
+        response = secured_client.get("/v1/models")
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "WEFT-AUTH-001"
+
+    def test_v1_with_token_allowed(self, secured_client):
+        response = secured_client.get(
+            "/v1/models", headers={"Authorization": "Bearer test-service-token"}
+        )
+        assert response.status_code == 200
+
+    def test_execute_without_fingerprint_downgrades(self, secured_client):
+        response = secured_client.post(
+            "/v1/agents/agt_test/run",
+            headers={"Authorization": "Bearer test-service-token"},
+            json={
+                "organizationId": ORG_ID,
+                "workspaceId": WORKSPACE_ID,
+                "config": AGENT_CONFIG,
+                "objective": OBJECTIVE,
+                "mode": "authorized",
+                "corpus": "incident_weave",
+            },
+        )
+        assert response.status_code == 200, response.text
+        context = response.json()["context"]
+        assert context["downgradedFromExecute"] is True
+        assert context["executionLevel"] == "prepare"
+
+    def test_refuses_non_loopback_bind_without_token(self):
+        from agent_runtime.config import RuntimeSettings
+
+        with pytest.raises(RuntimeError, match="WEFT_SERVICE_TOKEN"):
+            create_app(RuntimeSettings(host="0.0.0.0", service_token=""))

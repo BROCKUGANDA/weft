@@ -20,6 +20,7 @@ from agent_runtime.config import ConfigBundle
 from agent_runtime.errors import (
     DataNotFoundError,
     IntegrationConfigError,
+    ModelRateLimitedError,
     ModelTimeoutError,
     ProviderUnavailableError,
 )
@@ -240,7 +241,7 @@ class ProviderRegistry:
 
     # -- rate limiting --------------------------------------------------------
 
-    def _enforce_rate_limit(self, entry: ProviderEntry) -> None:
+    async def _enforce_rate_limit(self, entry: ProviderEntry) -> None:
         rpm = int(entry.rate_limit.get("requests_per_minute", 0) or 0)
         if rpm <= 0:
             return
@@ -250,8 +251,13 @@ class ProviderRegistry:
             entry._call_times.popleft()
         if len(entry._call_times) >= rpm:
             sleep_for = window - (now - entry._call_times[0])
+            if sleep_for > 5:
+                raise ModelRateLimitedError(
+                    f"provider rate limit reached ({rpm}/min); retry after the window",
+                    details={"provider": entry.name},
+                )
             if sleep_for > 0:
-                time.sleep(min(sleep_for, 0.05))
+                await asyncio.sleep(sleep_for)
         entry._call_times.append(time.monotonic())
 
     # -- completion -----------------------------------------------------------
@@ -281,7 +287,7 @@ class ProviderRegistry:
                 details={"model": request.model},
             )
 
-        self._enforce_rate_limit(entry)
+        await self._enforce_rate_limit(entry)
         attempts = max_attempts or self.max_retry_attempts
         delay = self.retry_initial_delay_s if initial_delay_s is None else initial_delay_s
 

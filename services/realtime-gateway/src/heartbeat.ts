@@ -1,7 +1,8 @@
 /**
- * Heartbeat — server pings on an interval, terminates sockets that never
- * answer, and answers client pings with pongs (the protocol defines both
- * directions).
+ * Heartbeat — server pings on an interval and terminates sockets that stay
+ * silent past the missed-ping budget. Liveness is tracked by `lastSeen`
+ * timestamps (updated via `markSeen` when the client answers); the tick
+ * itself only sends pings.
  */
 
 export interface HeartbeatTarget {
@@ -14,12 +15,13 @@ export interface HeartbeatTarget {
 
 export interface HeartbeatOptions {
   intervalMs?: number;
-  /** Terminates the socket after this many unanswered pings. */
+  /** Terminates the socket after this many unanswered ping intervals. */
   maxMissed?: number;
 }
 
 export class HeartbeatManager {
   private readonly timers = new Map<HeartbeatTarget, ReturnType<typeof setInterval>>();
+  private readonly lastSeen = new Map<HeartbeatTarget, number>();
   private readonly missed = new Map<HeartbeatTarget, number>();
 
   private readonly sendPing: (target: HeartbeatTarget) => void;
@@ -40,24 +42,29 @@ export class HeartbeatManager {
 
   start(target: HeartbeatTarget): void {
     this.stop(target);
+    this.lastSeen.set(target, Date.now());
     this.missed.set(target, 0);
     const timer = setInterval(() => {
-      if (!target.isAlive()) {
+      const seen = this.lastSeen.get(target) ?? 0;
+      const idleMs = Date.now() - seen;
+      if (idleMs > this.intervalMs * this.maxMissed) {
         const count = (this.missed.get(target) ?? 0) + 1;
         this.missed.set(target, count);
-        if (count >= this.maxMissed) {
-          target.terminate();
-          this.stop(target);
-          return;
-        }
-      } else {
-        this.missed.set(target, 0);
+        target.terminate();
+        this.stop(target);
+        return;
       }
-      target.markAlive();
       this.sendPing(target);
     }, this.intervalMs);
     if (typeof timer === 'object' && 'unref' in timer) timer.unref();
     this.timers.set(target, timer);
+  }
+
+  /** Records client liveness (pong received); also syncs the target flag. */
+  markSeen(target: HeartbeatTarget): void {
+    this.lastSeen.set(target, Date.now());
+    this.missed.set(target, 0);
+    target.markAlive();
   }
 
   stop(target: HeartbeatTarget): void {
@@ -66,6 +73,7 @@ export class HeartbeatManager {
       clearInterval(timer);
       this.timers.delete(target);
     }
+    this.lastSeen.delete(target);
     this.missed.delete(target);
   }
 

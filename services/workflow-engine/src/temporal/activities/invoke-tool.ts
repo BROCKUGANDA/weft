@@ -6,9 +6,9 @@
  */
 
 import { makeId } from '@weft/shared-types';
-import { ulid } from '../../ids.ts';
-import { classifyActivityError } from './common.ts';
-import type { ToolExecutionResult, ToolExecutorLike } from './common.ts';
+import { ulid } from '../../ids.js';
+import { activitySignal, classifyActivityError } from './common.js';
+import type { ToolExecutionResult, ToolExecutorLike } from './common.js';
 
 export function createInvokeToolActivity(deps: { toolExecutor: ToolExecutorLike }) {
   return async (request: {
@@ -24,7 +24,10 @@ export function createInvokeToolActivity(deps: { toolExecutor: ToolExecutorLike 
     signal?: AbortSignal;
   }): Promise<ToolExecutionResult> => {
     try {
-      return await deps.toolExecutor.execute(request);
+      return await deps.toolExecutor.execute({
+        ...request,
+        signal: request.signal ?? activitySignal(),
+      });
     } catch (error) {
       return {
         output: undefined,

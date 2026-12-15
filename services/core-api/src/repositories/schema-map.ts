@@ -30,7 +30,7 @@ export const SCALAR_COLUMNS: Record<string, readonly string[]> = {
   workflow_policies: ['workflowVersionId'],
   organization_policies: ['version', 'status', 'defaultExecutionLevel', 'contentHash'],
   workflow_runs: ['workspaceId', 'missionId', 'workflowVersionId', 'state', 'mode', 'startedAt', 'endedAt', 'durationMs', 'createdBy', 'correlationId', 'errorCode', 'errorMessage', 'errorNodeId'],
-  workflow_events: ['runId', 'seq', 'type', 'occurredAt', 'correlationId', 'workspaceId', 'workflowVersionId', 'nodeId', 'edgeId', 'agentRunId', 'toolRunId', 'payloadRef'],
+  workflow_events: ['runId', 'seq', 'type', 'occurredAt', 'correlationId', 'workspaceId', 'workflowVersionId', 'nodeId', 'edgeId', 'agentRunId', 'toolRunId', 'payloadRef', 'payload'],
   agent_runs: ['runId', 'nodeId', 'agentId', 'agentVersionId', 'state', 'startedAt', 'endedAt', 'costUsd', 'tokens'],
   tool_runs: ['runId', 'nodeId', 'toolId', 'toolVersionId', 'connectorId', 'state', 'startedAt', 'endedAt', 'durationMs', 'outputPayloadRef', 'errorCode'],
   trace_records: ['runId', 'workflowVersionId', 'startedAt', 'endedAt', 'status', 'eventCount'],

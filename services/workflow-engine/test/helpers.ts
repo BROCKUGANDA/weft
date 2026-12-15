@@ -280,7 +280,7 @@ export class RecordingActivities implements ActivityPort {
       return {
         output: undefined,
         ...this.costPerCall,
-        error: { code: 'WEFT-TOOL-002', message: output.message, retryable: true, errorClass: 'tool_failure' },
+        error: { code: 'WEFT-TOOL-003', message: output.message, retryable: true, errorClass: 'tool_failure' },
       };
     }
     return { output, ...this.costPerCall };
@@ -337,10 +337,28 @@ export function createRunner(options: {
 }): { runner: InMemoryWorkflowRunner; policyCalls: PolicySnapshot[] } {
   const policyCalls: PolicySnapshot[] = [];
   const policy = (snapshot: PolicySnapshot): PolicySnapshot => {
-    const applied = typeof options.policy === 'function' ? options.policy(snapshot) : defaultPolicySnapshot(options.policy);
+    const applied =
+      typeof options.policy === 'function'
+        ? options.policy(snapshot)
+        : { ...snapshot, ...(options.policy ?? {}) };
     policyCalls.push(applied);
     return applied;
   };
+  // Test base policy: tools execute only when allow-listed (current guard
+  // semantics), so allow every tool id present in the fixture graphs.
+  const fixtureToolIds = [
+    ...new Set(
+      options.versions.flatMap((version) =>
+        version.graph.nodes
+          .filter((node) => node.kind === 'tool')
+          .map((node) => (node as { toolDefinitionId: string }).toolDefinitionId),
+      ),
+    ),
+  ];
+  const baseSnapshot = defaultPolicySnapshot({
+    defaultExecutionLevel: 'execute',
+    allowedToolIds: fixtureToolIds,
+  });
   const runner = new InMemoryWorkflowRunner({
     loadWorkflowVersion: async (id) => {
       const version = options.versions.find((candidate) => candidate.id === id);
@@ -348,7 +366,7 @@ export function createRunner(options: {
       return version;
     },
     activities: options.activities,
-    policy: () => policy(defaultPolicySnapshot()),
+    policy: () => policy(baseSnapshot),
     checkpoints: options.checkpoints,
   });
   return { runner, policyCalls };

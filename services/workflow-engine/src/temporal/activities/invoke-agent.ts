@@ -4,7 +4,7 @@
  * calls this activity, which forwards to the agent runtime over HTTP.
  */
 
-import type { AgentInvocationResult, AgentRuntimeClientLike } from './common.ts';
+import { activitySignal, type AgentInvocationResult, type AgentRuntimeClientLike } from './common.js';
 
 export function createInvokeAgentActivity(deps: { agentRuntimeClient: AgentRuntimeClientLike }) {
   return async (request: {
@@ -16,6 +16,11 @@ export function createInvokeAgentActivity(deps: { agentRuntimeClient: AgentRunti
     timeoutMs?: number;
     signal?: AbortSignal;
   }): Promise<AgentInvocationResult> => {
-    return deps.agentRuntimeClient.invokeAgent(request);
+    // AbortSignal never crosses the activity boundary from the workflow;
+    // derive it from the Temporal activity context instead.
+    return deps.agentRuntimeClient.invokeAgent({
+      ...request,
+      signal: request.signal ?? activitySignal(),
+    });
   };
 }

@@ -25,8 +25,8 @@ export function eventsFrame(events: import('@weft/event-protocol').EventEnvelope
   return { kind: 'events', events };
 }
 
-export function ackFrame(sequence: number): ServerFrame {
-  return { kind: 'ack', sequence };
+export function ackFrame(runId: string, sequence: number): ServerFrame {
+  return { kind: 'ack', runId, sequence };
 }
 
 export function pingFrame(at: string = new Date().toISOString()): ServerFrame {
