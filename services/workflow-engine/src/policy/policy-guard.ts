@@ -14,7 +14,7 @@ import {
   executionLevelAllows,
 } from '@weft/shared-types';
 import type { ErrorCode, ExecutionLevel, RiskClassification } from '@weft/shared-types';
-import type { PolicyDecision, PolicySnapshot, StepRequest } from '../types.ts';
+import type { PolicyDecision, PolicySnapshot, StepRequest } from '../types.js';
 
 export class PolicyViolationError extends Error {
   readonly code: ErrorCode;
@@ -39,14 +39,14 @@ function isExecutionLevel(value: unknown): value is ExecutionLevel {
 }
 
 export class PolicyGuard {
-  private readonly snapshot: () => PolicySnapshot | Promise<PolicySnapshot>;
+  private readonly snapshot: (request: StepRequest) => PolicySnapshot | Promise<PolicySnapshot>;
 
-  constructor(snapshot: () => PolicySnapshot | Promise<PolicySnapshot>) {
+  constructor(snapshot: (request: StepRequest) => PolicySnapshot | Promise<PolicySnapshot>) {
     this.snapshot = snapshot;
   }
 
   async authorize(request: StepRequest): Promise<PolicyDecision> {
-    const policy = await this.snapshot();
+    const policy = await this.snapshot(request);
 
     if (policy.emergencyStop.active) {
       throw new PolicyViolationError(
@@ -62,7 +62,9 @@ export class PolicyGuard {
           nodeId: request.nodeId,
         });
       }
-      if (policy.allowedToolIds.length > 0 && !policy.allowedToolIds.includes(request.toolId)) {
+      // Empty allowlist denies TOOL nodes (agent/thinking nodes unaffected):
+      // tools execute only when policy explicitly names them.
+      if (!policy.allowedToolIds.includes(request.toolId)) {
         throw new PolicyViolationError(
           'WEFT-PERM-001',
           `Tool ${request.toolId} is not in the policy allow list`,
@@ -105,7 +107,7 @@ export class PolicyGuard {
 export function defaultPolicySnapshot(overrides: Partial<PolicySnapshot> = {}): PolicySnapshot {
   return {
     emergencyStop: { active: false },
-    defaultExecutionLevel: 'execute',
+    defaultExecutionLevel: 'observe',
     allowedToolIds: [],
     deniedToolIds: [],
     requireApprovalForLevel: {},

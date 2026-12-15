@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import type { EventEnvelope } from '@weft/event-protocol';
 import type { RunState } from '@weft/shared-types';
@@ -20,7 +20,10 @@ import { RunsRepository,
   type ToolRunRecord,
 } from './runs.repository';
 import { RunEventStore } from './run-event-store';
-import { ApprovalsService } from '../approvals/approvals.service';
+import { WORKFLOW_RUNNER } from './runner.token';
+import type { RunHandle, WorkflowRunner } from '@weft/workflow-engine';
+import { STORE, type TenantStore } from '../../repositories/store.symbol';
+import type { WorkflowCheckpoint } from '@weft/workflow-engine';
 
 type StartRunInput = z.infer<typeof startRunSchema>;
 type ControlRunInput = z.infer<typeof controlRunSchema>;
@@ -42,13 +45,16 @@ export const emptyCost = () => ({
 
 @Injectable()
 export class RunsService {
+  private readonly handles = new Map<string, RunHandle>();
+
   constructor(
     private readonly repository: RunsRepository,
     private readonly events: RunEventStore,
     private readonly authorization: AuthorizationService,
     private readonly workflows: WorkflowsService,
-    private readonly approvals: ApprovalsService,
     private readonly audit: AuditService,
+    @Inject(WORKFLOW_RUNNER) private readonly runner: WorkflowRunner,
+    @Inject(STORE) private readonly store: TenantStore,
   ) {}
 
   /**
@@ -116,61 +122,33 @@ export class RunsService {
       cost,
     });
 
-    await this.events.append({
-      organizationId: tenant.organizationId,
-      workspaceId: run.workspaceId,
-      runId,
-      workflowVersionId: version.id,
-      correlationId,
-      type: 'run.created',
-      meta: { mode: input.mode, createdBy: tenant.userId },
-    });
-
-    // Human-governed modes wait for an approval bound to the exact operation
-    // fingerprint before any execution happens.
-    if (input.mode !== 'simulation') {
-      const fingerprint = createHash('sha256')
-        .update(JSON.stringify({ workflowVersionId: version.id, mode: input.mode, inputs: input.inputs }))
-        .digest('hex');
-      const approval = await this.approvals.create(
-        {
-          organizationId: tenant.organizationId,
-          runId,
-          nodeId: 'run:start',
-          operation: {
-            toolId: `workflow:${version.id}`,
-            summary: `Start run of workflow version ${version.id} in ${input.mode} mode`,
-            arguments: input.inputs,
-            fingerprint,
-          },
-          requestedBy: tenant.userId,
-          policyVersion: decision.policyVersion,
-        },
-        correlationId,
-      );
-      await this.repository.patchRun(runId, tenant.organizationId, {
-        state: 'waiting_for_approval',
-        approvalIds: [approval.id],
-      });
-      await this.events.append({
-        organizationId: tenant.organizationId,
-        workspaceId: run.workspaceId,
-        runId,
+    // The workflow runner owns execution (and event sequencing from
+    // `run.created` onward). Approval gates pause inside the runner; the
+    // old start-time approval early-return is gone.
+    const policy = await this.authorization.activePolicy(tenant.organizationId);
+    try {
+      const handle = await this.runner.start({
+        runId: runId as never,
         workflowVersionId: version.id,
-        correlationId,
-        type: 'approval.requested',
-        meta: { approvalId: approval.id, fingerprint },
+        organizationId: tenant.organizationId as never,
+        workspaceId: run.workspaceId,
+        missionId: (input.missionId ?? undefined) as never,
+        mode: input.mode,
+        inputs: input.inputs,
+        createdBy: tenant.userId,
+        correlationId: correlationId as never,
+        budget: {
+          maxCostUsd: policy.budget.perRunUsd,
+          warnAtPercent: 80,
+          maxTokens: 1_000_000,
+        },
       });
-      await this.audit.append(tenant.organizationId, {
-        actorId: tenant.userId,
-        actorType: 'user',
-        action: 'run.awaiting_approval',
-        targetType: 'run',
-        targetId: runId,
-        outcome: 'success',
-        metadata: { approvalId: approval.id, fingerprint },
-      }, correlationId);
-      return (await this.repository.findRun(runId, tenant.organizationId))!;
+      this.handles.set(runId, handle);
+      this.subscribeFinalize(runId, tenant.organizationId, handle);
+    } catch (error) {
+      const endedAt = new Date().toISOString();
+      await this.repository.patchRun(runId, tenant.organizationId, { state: 'failed', endedAt }).catch(() => undefined);
+      throw this.mapRunnerError(error);
     }
 
     await this.audit.append(tenant.organizationId, {
@@ -182,7 +160,7 @@ export class RunsService {
       outcome: 'success',
       metadata: { workflowVersionId: version.id, mode: input.mode },
     }, correlationId);
-    return run;
+    return (await this.repository.findRun(runId, tenant.organizationId)) ?? run;
   }
 
   private async createPayloadReferences(organizationId: string, runId: string, inputs: Record<string, unknown>): Promise<void> {
@@ -211,6 +189,17 @@ export class RunsService {
     }
     if (anyRun.organizationId !== organizationId) {
       throw WeftException.crossTenant();
+    }
+    // Overlay the runner's live state (e.g. waiting_for_approval) when the
+    // runner still manages this run; the stored record remains the durable
+    // fallback after a restart.
+    try {
+      const snapshot = await this.runner.getState(runId);
+      if (snapshot?.state) {
+        return { ...anyRun, state: snapshot.state };
+      }
+    } catch {
+      // Runner has no live record; return the stored record as-is.
     }
     return anyRun;
   }
@@ -242,90 +231,43 @@ export class RunsService {
       );
     }
 
-    let nextState: RunState;
-    let eventType: Parameters<RunEventStore['append']>[0]['type'];
-    let patch: Partial<WorkflowRunRecord> = {};
-
-    switch (input.action) {
-      case 'pause':
-        if (!ACTIVE_RUN_STATES.includes(run.state) || run.state === 'paused') {
-          throw WeftException.conflict(`Run ${runId} cannot be paused from state ${run.state}`, 'WEFT-RUN-001');
-        }
-        nextState = 'paused';
-        eventType = 'run.paused';
-        break;
-      case 'resume':
-        if (run.state !== 'paused' && run.state !== 'waiting_for_approval' && run.state !== 'waiting_for_input') {
-          throw WeftException.conflict(`Run ${runId} cannot be resumed from state ${run.state}`, 'WEFT-RUN-001');
-        }
-        nextState = 'running';
-        eventType = 'run.resumed';
-        break;
-      case 'cancel':
-        nextState = 'cancelled';
-        eventType = 'run.cancelled';
-        patch = { endedAt: now, durationMs: run.startedAt ? Date.now() - new Date(run.startedAt).getTime() : undefined };
-        break;
-      case 'retry_from_checkpoint': {
-        if (run.state !== 'failed' && run.state !== 'paused') {
-          throw WeftException.conflict(
-            `Run ${runId} can only be retried from a checkpoint in failed or paused state (is ${run.state})`,
-            'WEFT-RUN-001',
-          );
-        }
-        const checkpoint = input.checkpointId
-          ? run.checkpoints.find((c) => c.eventId === input.checkpointId)
-          : run.checkpoints[run.checkpoints.length - 1];
-        if (!checkpoint) {
-          throw WeftException.notFound(`Checkpoint ${input.checkpointId ?? 'latest'} not found on run ${runId}`, 'WEFT-RUN-002');
-        }
-        nextState = 'retrying';
-        eventType = 'run.resumed';
-        patch = { checkpoints: [...run.checkpoints] };
-        break;
+    if (input.action === 'retry_from_checkpoint') {
+      if (run.state !== 'failed' && run.state !== 'paused') {
+        throw WeftException.conflict(
+          `Run ${runId} can only be retried from a checkpoint in failed or paused state (is ${run.state})`,
+          'WEFT-RUN-001',
+        );
       }
-      default:
-        throw WeftException.invalid(`Unknown control action`, 'WEFT-DATA-001');
+      return this.branchFromCheckpoint(tenant, runId, input.checkpointId, correlationId);
     }
 
-    // Record a checkpoint when pausing so replay/branch has an anchor.
     if (input.action === 'pause') {
-      const envelope = await this.events.append({
-        organizationId: tenant.organizationId,
-        workspaceId: run.workspaceId,
-        runId,
-        workflowVersionId: run.workflowVersionId,
-        correlationId,
-        type: 'run.paused',
-        meta: { reason: input.reason, checkpoint: true },
-      });
-      const checkpoint: CheckpointRecord = {
-        eventId: envelope.eventId,
-        sequence: envelope.sequence,
-        state: 'paused',
-        createdAt: now,
-        ...(input.reason ? { reason: input.reason } : {}),
-        inputsSnapshot: run.inputs,
-      };
-      patch = { ...patch, checkpoints: [...run.checkpoints, checkpoint] };
+      if (!ACTIVE_RUN_STATES.includes(run.state) || run.state === 'paused') {
+        throw WeftException.conflict(`Run ${runId} cannot be paused from state ${run.state}`, 'WEFT-RUN-001');
+      }
+    } else if (input.action === 'resume') {
+      if (run.state !== 'paused' && run.state !== 'waiting_for_approval' && run.state !== 'waiting_for_input') {
+        throw WeftException.conflict(`Run ${runId} cannot be resumed from state ${run.state}`, 'WEFT-RUN-001');
+      }
     }
 
-    patch = { ...patch, state: nextState };
+    // Delegate to the runner and patch state from its snapshot — the stored
+    // record never invents a transition the runner did not confirm.
+    let snapshotState: RunState;
+    try {
+      const snapshot = await this.runner.control(runId, input.action, { reason: input.reason });
+      snapshotState = snapshot.state;
+    } catch (error) {
+      throw this.mapRunnerError(error, runId);
+    }
+    const patch: Partial<WorkflowRunRecord> = { state: snapshotState };
+    if (isTerminalRunState(snapshotState)) {
+      patch.endedAt = now;
+      patch.durationMs = run.startedAt ? Date.now() - new Date(run.startedAt).getTime() : undefined;
+    }
     const updated = await this.repository.patchRun(runId, tenant.organizationId, patch);
     if (!updated) {
       throw WeftException.notFound(`Run ${runId} not found`, 'WEFT-RUN-002');
-    }
-
-    if (input.action !== 'pause') {
-      await this.events.append({
-        organizationId: tenant.organizationId,
-        workspaceId: run.workspaceId,
-        runId,
-        workflowVersionId: run.workflowVersionId,
-        correlationId,
-        type: eventType,
-        meta: { action: input.action, ...(input.reason ? { reason: input.reason } : {}), ...(input.checkpointId ? { checkpointId: input.checkpointId } : {}) },
-      });
     }
 
     await this.audit.append(tenant.organizationId, {
@@ -335,7 +277,7 @@ export class RunsService {
       targetType: 'run',
       targetId: runId,
       outcome: 'success',
-      metadata: { from: run.state, to: nextState },
+      metadata: { from: run.state, to: snapshotState },
     }, correlationId);
     return updated;
   }
@@ -404,7 +346,14 @@ export class RunsService {
     return run.checkpoints;
   }
 
-  /** Branching creates a NEW run from a checkpoint; the original is never mutated. */
+  /**
+   * Branching creates a NEW run from a checkpoint; the original is never
+   * mutated. The new run is started on the runner seeded with the
+   * checkpoint's completed outputs (the engine's branch semantics);
+   * `runner.control('retry_from_checkpoint')` discards the branch handle in
+   * both runners as audited, so core starts the branch explicitly to own
+   * finalization of the new run.
+   */
   async branchFromCheckpoint(
     tenant: { organizationId: string; userId: string },
     runId: string,
@@ -412,9 +361,8 @@ export class RunsService {
     correlationId: string,
   ): Promise<WorkflowRunRecord> {
     const original = await this.get(tenant.organizationId, runId);
-    const checkpoint = checkpointId
-      ? original.checkpoints.find((c) => c.eventId === checkpointId)
-      : original.checkpoints[original.checkpoints.length - 1];
+    const stored = await this.repository.findRun(runId, tenant.organizationId);
+    const checkpoint = await this.resolveCheckpointData(stored ?? original, checkpointId);
     if (!checkpoint) {
       throw WeftException.notFound(
         `Checkpoint ${checkpointId ?? 'latest'} not found on run ${runId}`,
@@ -445,7 +393,9 @@ export class RunsService {
       agentRunIds: [],
       approvalIds: [],
       error: undefined,
-      inputs: checkpoint.inputsSnapshot,
+      inputs: checkpoint.inputs,
+      branchedFromRunId: runId,
+      branchedFromCheckpointId: checkpoint.id,
     };
     await this.repository.insertRun(branch);
     await this.createPayloadReferences(tenant.organizationId, branchRunId, branch.inputs);
@@ -459,15 +409,32 @@ export class RunsService {
       eventCount: 0,
       cost: branch.cost,
     });
-    await this.events.append({
-      organizationId: tenant.organizationId,
-      workspaceId: branch.workspaceId,
-      runId: branchRunId,
-      workflowVersionId: branch.workflowVersionId,
-      correlationId,
-      type: 'run.created',
-      meta: { branchFromRunId: runId, branchFromCheckpointId: checkpoint.eventId, createdBy: tenant.userId },
-    });
+    const policy = await this.authorization.activePolicy(tenant.organizationId);
+    try {
+      const handle = await this.runner.start({
+        runId: branchRunId as never,
+        workflowVersionId: branch.workflowVersionId,
+        organizationId: tenant.organizationId as never,
+        workspaceId: branch.workspaceId,
+        missionId: (branch.missionId || undefined) as never,
+        mode: branch.mode,
+        inputs: checkpoint.inputs,
+        createdBy: tenant.userId,
+        correlationId: correlationId as never,
+        seedCompletedOutputs: checkpoint.completedOutputs,
+        branchedFromRunId: runId as never,
+        branchedFromCheckpointId: checkpoint.id,
+        budget: { maxCostUsd: policy.budget.perRunUsd, warnAtPercent: 80, maxTokens: 1_000_000 },
+      });
+      this.handles.set(branchRunId, handle);
+      this.subscribeFinalize(branchRunId, tenant.organizationId, handle);
+    } catch (error) {
+      await this.repository.patchRun(branchRunId, tenant.organizationId, {
+        state: 'failed',
+        endedAt: new Date().toISOString(),
+      }).catch(() => undefined);
+      throw this.mapRunnerError(error, branchRunId);
+    }
     await this.audit.append(tenant.organizationId, {
       actorId: tenant.userId,
       actorType: 'user',
@@ -475,9 +442,97 @@ export class RunsService {
       targetType: 'run',
       targetId: branchRunId,
       outcome: 'success',
-      metadata: { branchFromRunId: runId, checkpointId: checkpoint.eventId },
+      metadata: { branchFromRunId: runId, checkpointId: checkpoint.id },
     }, correlationId);
-    return branch;
+    return (await this.repository.findRun(branchRunId, tenant.organizationId)) ?? branch;
+  }
+
+  /** Resolves checkpoint data from the durable store, falling back to legacy run checkpoints. */
+  private async resolveCheckpointData(
+    run: WorkflowRunRecord,
+    checkpointId: string | undefined,
+  ): Promise<{ id: string; inputs: Record<string, unknown>; completedOutputs: Record<string, unknown> } | undefined> {
+    if (checkpointId) {
+      const stored = await this.store.getAny<WorkflowCheckpoint>('workflow_checkpoints', checkpointId);
+      if (stored && stored.runId === run.id) {
+        return { id: stored.id, inputs: stored.inputs, completedOutputs: stored.completedOutputs };
+      }
+      const legacy = run.checkpoints.find((c) => c.eventId === checkpointId);
+      return legacy ? { id: legacy.eventId, inputs: legacy.inputsSnapshot, completedOutputs: {} } : undefined;
+    }
+    const storedList = await this.store.list<WorkflowCheckpoint>('workflow_checkpoints', {
+      organizationId: run.organizationId,
+      filters: { runId: run.id },
+      limit: 500,
+    });
+    const latest = [...storedList].sort((a, b) => a.sequence - b.sequence).at(-1);
+    if (latest) {
+      return { id: latest.id, inputs: latest.inputs, completedOutputs: latest.completedOutputs };
+    }
+    const legacy = run.checkpoints[run.checkpoints.length - 1];
+    return legacy ? { id: legacy.eventId, inputs: legacy.inputsSnapshot, completedOutputs: {} } : undefined;
+  }
+
+  /** Patches the stored run/trace from the runner's terminal result (result values only). */
+  private subscribeFinalize(runId: string, organizationId: string, handle: RunHandle): void {
+    handle.result.then(
+      async (result) => {
+        this.handles.delete(runId);
+        const run = await this.repository.findRun(runId, organizationId).catch(() => null);
+        if (!run) return;
+        const endedAt = new Date().toISOString();
+        const cost = {
+          ...run.cost,
+          totalCostUsd: result.costUsd,
+          totalTokens: result.tokens,
+        };
+        await this.repository.patchRun(runId, organizationId, {
+          state: result.state,
+          endedAt,
+          durationMs: run.startedAt ? Date.now() - new Date(run.startedAt).getTime() : undefined,
+          cost,
+          ...(result.error
+            ? { error: { code: result.error.code, message: result.error.message } }
+            : {}),
+        }).catch(() => undefined);
+        const trace = await this.repository.findTraceByRun(runId, organizationId).catch(() => null);
+        if (trace) {
+          await this.repository.patchTrace(trace.id, organizationId, {
+            status: result.state,
+            endedAt,
+            cost,
+            eventCount: await this.events.latestSequence(organizationId, runId).catch(() => trace.eventCount),
+            ...(result.error
+              ? { error: { code: result.error.code, message: result.error.message } }
+              : {}),
+          }).catch(() => undefined);
+        }
+      },
+      async () => {
+        this.handles.delete(runId);
+        await this.repository.patchRun(runId, organizationId, {
+          state: 'failed',
+          endedAt: new Date().toISOString(),
+        }).catch(() => undefined);
+      },
+    );
+  }
+
+  /** Maps runner-thrown errors (`WEFT-XXX-NNN: message`) onto WeftException. */
+  private mapRunnerError(error: unknown, runId?: string): WeftException {
+    if (error instanceof WeftException) return error;
+    const message = error instanceof Error ? error.message : String(error);
+    const match = /^(WEFT-[A-Z]+-\d+):\s*(.*)$/.exec(message);
+    if (match) {
+      return new WeftException({ code: match[1] as never, message: match[2] ?? message });
+    }
+    if (runId && /unknown run/i.test(message)) {
+      return WeftException.conflict(
+        `Run ${runId} is not managed by this process (it may have started before a restart)`,
+        'WEFT-RUN-001',
+      );
+    }
+    return WeftException.internal(message);
   }
 
   private async workspaceIdOf(organizationId: string, workflowVersionId: string): Promise<string> {

@@ -7,9 +7,9 @@
  * `@weft/event-protocol` envelopes.
  */
 
-import type { WorkflowRunner } from './types.ts';
+import type { WorkflowRunner } from './types.js';
 
-export type { ControlAction, RunHandle, RunResult, RunStateSnapshot, StartRunRequest } from './types.ts';
+export type { ControlAction, RunHandle, RunResult, RunStateSnapshot, StartRunRequest } from './types.js';
 
 export const RUNNER_SEMANTICS = Object.freeze([
   'resolve published workflow version',

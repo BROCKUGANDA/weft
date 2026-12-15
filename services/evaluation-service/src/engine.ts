@@ -3,11 +3,43 @@
  * measurements reported by the candidate runner: latency, tokens, cost,
  * retries, tool calls and evidence. No performance number is fabricated.
  */
-import type { EvaluationResult, EvaluationType } from '@weft/shared-types';
-import { evaluateAssertion, weightedScore, type EvaluationAssertion, type MeasuredOutput } from './assertions.ts';
+import { fingerprintOperation, makeId, type EvaluationResult, type EvaluationType } from '@weft/shared-types';
+import { evaluateAssertion, weightedScore, type EvaluationAssertion, type MeasuredOutput } from './assertions.js';
 
-export type { MeasuredOutput } from './assertions.ts';
-import { applyScenario } from './scenarios.ts';
+const ULID_CHARSET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/** Deterministic canonical evaluationResult id from the run/case/candidate triple. */
+function evaluationResultId(runId: string, caseId: string, label: string): string {
+  const hex = fingerprintOperation([runId, caseId, label]);
+  let body = '';
+  for (let i = 0; i < 26; i++) {
+    body += ULID_CHARSET[parseInt(hex.slice(i * 2, i * 2 + 2), 16)! % 32]!;
+  }
+  return makeId('evaluationResult', body);
+}
+
+function collectEvidenceIds(caseInput: Record<string, unknown>, expected: Record<string, unknown>): string[] {
+  const ids = new Set<string>();
+  const fromArray = (value: unknown) => {
+    if (!Array.isArray(value)) return;
+    for (const item of value) {
+      if (typeof item === 'string') ids.add(item);
+      else if (item !== null && typeof item === 'object') {
+        const record = item as Record<string, unknown>;
+        const id = record.sourceId ?? record.id ?? record.source;
+        if (typeof id === 'string') ids.add(id);
+      }
+    }
+  };
+  fromArray(caseInput.evidence);
+  fromArray(caseInput.evidenceIds);
+  fromArray(expected.evidenceIds);
+  fromArray(expected.evidence);
+  return [...ids];
+}
+
+export type { MeasuredOutput } from './assertions.js';
+import { applyScenario } from './scenarios.js';
 
 export interface EvaluationCaseInput {
   id: string;
@@ -74,7 +106,10 @@ export class EvaluationEngine {
         // used when the runner does not report one.
         const latencyMs = output.latencyMs > 0 ? output.latencyMs : Math.round(performance.now() - started);
         const measured: MeasuredOutput = { ...output, latencyMs };
-        const outcomes = testCase.assertions.map((assertion) => evaluateAssertion(assertion, measured));
+        const evidenceIds = collectEvidenceIds(transformed.input, transformed.expected);
+        const outcomes = testCase.assertions.map((assertion) =>
+          evaluateAssertion(assertion, measured, evidenceIds.length > 0 ? { evidenceIds } : {}),
+        );
         const score = weightedScore(outcomes);
         const failure = outcomes.find((entry) => !entry.passed)?.assertion.type;
         const scores: Partial<Record<EvaluationType, number>> = {};
@@ -84,7 +119,7 @@ export class EvaluationEngine {
           }
         }
         results.push({
-          id: `eres_${input.evaluationRunId.slice(5)}_${testCase.id}_${candidate.label}`,
+          id: evaluationResultId(input.evaluationRunId, testCase.id, candidate.label),
           runId: input.evaluationRunId,
           caseId: testCase.id,
           agentVersionId: candidate.agentVersionId,

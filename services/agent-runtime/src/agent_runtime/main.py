@@ -8,6 +8,7 @@ reported).
 
 from __future__ import annotations
 
+import hmac
 import time
 from contextlib import asynccontextmanager
 from typing import Any
@@ -22,7 +23,10 @@ from agent_runtime.config import ConfigBundle, RuntimeSettings
 from agent_runtime.context.retrieval import ContextRetriever, RetrievalScope
 from agent_runtime.errors import (
     DATA_VALIDATION_FAILED,
+    PLATFORM_UNAVAILABLE,
+    UNAUTHORIZED,
     DataValidationError,
+    ToolPermissionDeniedError,
     WeftError,
     http_status_for,
 )
@@ -83,11 +87,21 @@ class RuntimeState:
     def base_context(self, payload: dict[str, Any]) -> ToolContext:
         mode = str(payload.get("mode", "simulation"))
         level = RUN_MODE_LEVEL_CEILING.get(mode, "observe")
+        # No caller self-authorization: an `execute` level requires a human
+        # approval fingerprint header; without it the level is downgraded to
+        # `prepare` and the downgrade is echoed in the response context.
+        downgraded = False
+        if level == "execute" and not str(payload.get("approval_fingerprint", "") or ""):
+            level = "prepare"
+            downgraded = True
         security = dict(self.policy.network)
         security.setdefault(
             "retrieval_min_quality",
             float(self.policy.policy.get("retrieval", {}).get("default_min_quality", 0.0)),
         )
+        metadata = dict(payload.get("metadata", {}))
+        if downgraded:
+            metadata["downgradedFromExecute"] = True
         return ToolContext(
             run_id=payload.get("run_id", "") or make_id("workflowRun"),
             agent_id=payload.get("agent_id", "") or make_id("agent"),
@@ -97,7 +111,7 @@ class RuntimeState:
             execution_level=level,
             documents=[Document(**d) for d in payload.get("documents", [])],
             security=security,
-            metadata=dict(payload.get("metadata", {})),
+            metadata=metadata,
         )
 
 
@@ -177,9 +191,66 @@ class ProviderTestRequest(CamelModel):
 # --------------------------------------------------------------------------- #
 
 
+# `testclient` is Starlette's in-process ASGI transport host (no socket).
+_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
+
+
+def _is_loopback_host(host: str) -> bool:
+    return host in _LOOPBACK_HOSTS
+
+
+def _is_loopback_client(request: Request) -> bool:
+    client_host = request.client.host if request.client else ""
+    return _is_loopback_host(client_host)
+
+
+def _service_token_failure(request: Request, settings: RuntimeSettings) -> WeftError | None:
+    """Auth gate for /v1/* (token) and /health+/metrics (loopback-only).
+
+    - Token configured: /v1/* requires a matching Bearer token (constant-time
+      compare); /health and /metrics stay unauthenticated on loopback.
+    - No token: loopback callers are allowed (local dev); non-loopback
+      callers are refused 503 (service token not configured).
+    """
+    path = request.url.path
+    is_api = path.startswith("/v1/")
+    is_probe = path in ("/health", "/metrics")
+    if not is_api and not is_probe:
+        return None
+    loopback = _is_loopback_client(request)
+    token = settings.service_token
+    if not token:
+        if loopback:
+            return None
+        return WeftError(
+            "service token not configured",
+            code=PLATFORM_UNAVAILABLE,
+            retryable=True,
+            recovery="Set WEFT_SERVICE_TOKEN or bind the runtime to loopback",
+        )
+    if is_probe and loopback:
+        return None
+    authorization = request.headers.get("authorization", "")
+    presented = authorization[7:] if authorization.lower().startswith("bearer ") else ""
+    if presented and hmac.compare_digest(presented, token):
+        return None
+    return WeftError(
+        "service token missing or invalid",
+        code=UNAUTHORIZED,
+        recovery="Provide Authorization: Bearer <WEFT_SERVICE_TOKEN>",
+    )
+
+
 def create_app(settings: RuntimeSettings | None = None) -> FastAPI:
     configure_logging(settings.log_level if settings else "info")
     state = RuntimeState(settings)
+    effective_settings = state.bundle.settings
+    # Refuse to start exposed without a service token: non-loopback binds
+    # require WEFT_SERVICE_TOKEN so /v1/* can never be open by default.
+    if not _is_loopback_host(effective_settings.host) and not effective_settings.service_token:
+        raise RuntimeError(
+            "WEFT_SERVICE_TOKEN is required when the agent runtime binds a non-loopback host"
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -197,7 +268,11 @@ def create_app(settings: RuntimeSettings | None = None) -> FastAPI:
         request.state.correlation_id = correlation_id
         started = time.perf_counter()
         try:
-            response = await call_next(request)
+            auth_error = _service_token_failure(request, effective_settings)
+            if auth_error is not None:
+                response = failure(auth_error, correlation_id)
+            else:
+                response = await call_next(request)
         finally:
             METRICS.increment("weft_http_requests_total", {"path": request.url.path})
             METRICS.observe("weft_http_latency_ms", (time.perf_counter() - started) * 1000,
@@ -235,6 +310,8 @@ def create_app(settings: RuntimeSettings | None = None) -> FastAPI:
         return {
             "data": {
                 "status": "ok",
+                "state": "healthy",
+                "provider": effective_settings.planner_mode,
                 "version": __version__,
                 "providers": {name: state.providers.is_configured(name) for name in state.providers.provider_names()},
                 "tools": sorted(state.tools.definitions),
@@ -248,6 +325,15 @@ def create_app(settings: RuntimeSettings | None = None) -> FastAPI:
     @app.get("/v1/models")
     async def list_models(request: Request) -> dict[str, Any]:
         return {"data": {"providers": state.providers.list_models()}, "correlationId": request.state.correlation_id}
+
+    @app.get("/v1/tools")
+    async def list_tools(request: Request) -> dict[str, Any]:
+        # Tool definitions for the core-api connector gate: schemas, required
+        # levels, risk and timeouts exactly as registered server-side.
+        return {
+            "data": {"tools": [d.to_dict() for d in state.tools.definitions.values()]},
+            "correlationId": request.state.correlation_id,
+        }
 
     @app.post("/v1/plan")
     async def plan(request: Request, body: PlanRequest) -> dict[str, Any]:
@@ -274,13 +360,21 @@ def create_app(settings: RuntimeSettings | None = None) -> FastAPI:
                 "workspace_id": body.workspace_id,
                 "correlation_id": request.state.correlation_id,
                 "mode": body.mode,
+                "approval_fingerprint": request.headers.get("x-weft-approval-fingerprint", ""),
                 "documents": [d.__dict__ for d in documents],
                 "metadata": {},
             }
         )
         result = await state.runner.run(config, body.objective, body.inputs, ctx, documents=documents,
                                         scenario=body.scenario)
-        return {"data": result.to_dict(), "correlationId": request.state.correlation_id}
+        return {
+            "data": result.to_dict(),
+            "context": {
+                "executionLevel": ctx.execution_level,
+                "downgradedFromExecute": bool(ctx.metadata.get("downgradedFromExecute", False)),
+            },
+            "correlationId": request.state.correlation_id,
+        }
 
     @app.post("/v1/tools/invoke")
     async def invoke_tool(request: Request, body: ToolInvokeRequest) -> dict[str, Any]:
@@ -291,13 +385,35 @@ def create_app(settings: RuntimeSettings | None = None) -> FastAPI:
                 "workspace_id": body.workspace_id,
                 "correlation_id": request.state.correlation_id,
                 "mode": body.mode,
+                "approval_fingerprint": request.headers.get("x-weft-approval-fingerprint", ""),
                 "documents": [d.__dict__ if isinstance(d, Document) else d for d in documents],
                 "metadata": {"weft_scenario": body.scenario} if body.scenario else {},
             }
         )
-        ctx.allowed_tool_ids = body.allowed_tool_ids
+        # Server-side allowlist ceiling: caller-supplied ids are intersected
+        # with settings.tool_allowlist; an empty server allowlist means only
+        # the labelled simulation fixtures may execute.
+        server_allowlist = list(effective_settings.tool_allowlist or [])
+        if server_allowlist:
+            if body.tool_id not in server_allowlist:
+                raise ToolPermissionDeniedError(
+                    f"tool {body.tool_id} is not in the server tool allowlist",
+                    details={"tool_id": body.tool_id},
+                )
+            ctx.allowed_tool_ids = [t for t in body.allowed_tool_ids if t in server_allowlist]
+            tool_scope = "allowlisted"
+        else:
+            ctx.allowed_tool_ids = list(body.allowed_tool_ids)
+            tool_scope = "simulation-fixtures"
         result = await state.tools.invoke(body.tool_id, body.input, ctx)
-        return {"data": result.to_dict(), "correlationId": request.state.correlation_id}
+        return {
+            "data": {**result.to_dict(), "toolScope": tool_scope},
+            "context": {
+                "executionLevel": ctx.execution_level,
+                "downgradedFromExecute": bool(ctx.metadata.get("downgradedFromExecute", False)),
+            },
+            "correlationId": request.state.correlation_id,
+        }
 
     @app.post("/v1/evaluate")
     async def evaluate(request: Request, body: EvaluateRequest) -> dict[str, Any]:
@@ -308,6 +424,7 @@ def create_app(settings: RuntimeSettings | None = None) -> FastAPI:
                 "workspace_id": body.workspace_id,
                 "correlation_id": request.state.correlation_id,
                 "mode": body.mode,
+                "approval_fingerprint": request.headers.get("x-weft-approval-fingerprint", ""),
             }
         )
         run = await state.evaluation.run_suite(

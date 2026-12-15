@@ -10,6 +10,8 @@ export interface WorkflowRunRecord extends WorkflowRun {
   organizationId: string;
   inputs: Record<string, unknown>;
   checkpoints: CheckpointRecord[];
+  branchedFromRunId?: string;
+  branchedFromCheckpointId?: string;
 }
 
 export interface CheckpointRecord {

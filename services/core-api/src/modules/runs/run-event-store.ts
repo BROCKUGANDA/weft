@@ -64,6 +64,21 @@ export class RunEventStore {
     return envelope;
   }
 
+  /**
+   * Persists an already-sequenced envelope as-is (the workflow executor owns
+   * per-run sequencing for runner-driven runs; this store must not re-sequence
+   * or seq collisions/duplicates with the executor's log would occur).
+   */
+  async appendEnvelope(envelope: EventEnvelope): Promise<EventEnvelope> {
+    await this.store.put('workflow_events', {
+      ...envelope,
+      id: envelope.eventId,
+      organizationId: envelope.organizationId,
+      seq: envelope.sequence,
+    });
+    return envelope;
+  }
+
   async list(
     organizationId: string,
     runId: string,

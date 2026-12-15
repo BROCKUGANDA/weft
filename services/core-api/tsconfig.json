@@ -5,11 +5,16 @@
     "emitDecoratorMetadata": true,
     "strictPropertyInitialization": false,
     "outDir": "dist",
-    "rootDir": ".",
     "baseUrl": ".",
     "sourceMap": true,
     "incremental": false,
-    "types": ["node", "jest"]
+    "types": ["node", "jest"],
+    "paths": {
+      "@weft/workflow-engine": ["../workflow-engine/src/index.ts"],
+      "@weft/connector-runtime": ["../connector-runtime/src/index.ts"],
+      "@weft/evaluation-service": ["../evaluation-service/src/index.ts"],
+      "@weft/realtime-gateway": ["../realtime-gateway/src/index.ts"]
+    }
   },
   "include": ["src/**/*", "test/**/*", "scripts/**/*"],
   "exclude": ["node_modules", "dist"]

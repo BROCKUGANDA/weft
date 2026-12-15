@@ -113,6 +113,12 @@ export interface ActivityPort {
   persistPayload(ctx: RunContext, node: WorkflowNode, value: unknown): Promise<{ payloadRef: string }>;
   /** Durable append of one envelope; must be awaited so ordering is preserved. */
   recordEvent(ctx: RunContext, envelope: EventEnvelope): Promise<void>;
+  /**
+   * Optional durable checkpoint hook: when present, the executor invokes it
+   * after the checkpoint store saves a per-node checkpoint. Hosts without it
+   * keep working (checkpoint store alone remains authoritative in-memory).
+   */
+  saveCheckpoint?(ctx: RunContext, checkpoint: WorkflowCheckpoint): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -132,6 +138,8 @@ export interface PolicySnapshot {
 export interface StepRequest {
   nodeId: string;
   nodeKind: string;
+  /** Owning organization, so snapshot providers can resolve per-tenant policy. */
+  organizationId?: string;
   agentId?: string;
   toolId?: string;
   connectorId?: ConnectorInstanceId;
@@ -176,6 +184,12 @@ export interface CheckpointStore {
 export type ControlAction = 'pause' | 'resume' | 'cancel' | 'retry_from_checkpoint';
 
 export interface StartRunRequest {
+  /**
+   * Optional host-generated run id. Hosts that durably record the run before
+   * starting execution (core-api) supply it so event/envelope run ids match
+   * the record from the first event; runners generate one when absent.
+   */
+  runId?: string;
   workflowVersionId: string;
   organizationId: OrganizationId;
   workspaceId: string;
@@ -224,7 +238,7 @@ export interface WorkflowRunner {
   control(
     runId: string,
     action: ControlAction,
-    options?: { checkpointId?: string; reason?: string },
+    options?: { checkpointId?: string; reason?: string; organizationId?: string },
   ): Promise<RunStateSnapshot>;
   /**
    * Synchronous for the in-memory runner; the Temporal runner resolves the

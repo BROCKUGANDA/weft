@@ -3,7 +3,14 @@
   "compilerOptions": {
     "noEmit": false,
     "allowImportingTsExtensions": false,
-    "types": ["node"]
+    "rootDir": ".",
+    "types": ["node"],
+    "paths": {
+      "@weft/workflow-engine": ["../workflow-engine/dist/index.d.ts"],
+      "@weft/connector-runtime": ["../connector-runtime/dist/index.d.ts"],
+      "@weft/evaluation-service": ["../evaluation-service/dist/index.d.ts"],
+      "@weft/realtime-gateway": ["../realtime-gateway/dist/index.d.ts"]
+    }
   },
   "include": ["src/**/*", "scripts/**/*"],
   "exclude": ["node_modules", "dist", "test", "**/*.spec.ts"]

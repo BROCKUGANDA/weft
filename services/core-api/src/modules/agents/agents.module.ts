@@ -12,6 +12,6 @@ import { PoliciesModule } from '../policies/policies.module';
   imports: [AuditModule, WorkspacesModule, ConnectorsModule, PoliciesModule],
   controllers: [AgentsController],
   providers: [AgentsRepository, AgentsService, AgentTemplatesService],
-  exports: [AgentsService, AgentTemplatesService],
+  exports: [AgentsService, AgentTemplatesService, AgentsRepository],
 })
 export class AgentsModule {}

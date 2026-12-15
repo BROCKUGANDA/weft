@@ -8,9 +8,10 @@
  * given. Approval is bound to an operation fingerprint by the caller.
  */
 
-import { isHostAllowed, redactOutput, scanForForbiddenInput, type EgressPolicy } from './sandbox.ts';
-import { ToolExecutionError } from './errors.ts';
-import { ToolRegistry, type ToolDefinition, type ToolPermission } from './registry.ts';
+import { fingerprintOperation } from '@weft/shared-types';
+import { isHostAllowed, redactOutput, scanForForbiddenInput, type EgressPolicy } from './sandbox.js';
+import { ToolExecutionError } from './errors.js';
+import { ToolRegistry, type ToolDefinition, type ToolPermission } from './registry.js';
 
 export type ToolHandler = (input: Record<string, unknown>, context: ToolExecutionContext) => Promise<unknown>;
 
@@ -55,21 +56,18 @@ export interface AuditSink {
   }): Promise<void>;
 }
 
-function fingerprint(input: Record<string, unknown>): string {
-  // Deterministic, dependency-free serialization for approval binding.
-  const stable = (value: unknown): string => {
-    if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
-    if (value && typeof value === 'object') {
-      return `{${Object.keys(value as Record<string, unknown>).sort().map((key) => `${key}:${stable((value as Record<string, unknown>)[key])}`).join(',')}}`;
-    }
-    return JSON.stringify(value) ?? 'null';
-  };
-  let hash = 2166136261;
-  for (const character of stable(input)) {
-    hash ^= character.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value as Record<string, unknown>).sort().map((key) => `${key}:${stableStringify((value as Record<string, unknown>)[key])}`).join(',')}}`;
   }
-  return `op_${(hash >>> 0).toString(16).padStart(8, '0')}`;
+  return JSON.stringify(value) ?? 'null';
+}
+
+function fingerprint(input: Record<string, unknown>): string {
+  // Canonical approval-binding fingerprint (SHA-256 via @weft/shared-types);
+  // the former FNV-1a local hash is deleted.
+  return fingerprintOperation([stableStringify(input)]);
 }
 
 export class ToolExecutor {
@@ -77,7 +75,10 @@ export class ToolExecutor {
   private readonly handlers = new Map<string, ToolHandler>();
   private readonly audit: AuditSink;
 
-  constructor(registry: ToolRegistry, audit: AuditSink = { record: async () => undefined }) {
+  constructor(registry: ToolRegistry, audit: AuditSink) {
+    if (!audit || typeof audit.record !== 'function') {
+      throw new Error('ToolExecutor requires an audit sink: tool execution must always be recorded');
+    }
     this.registry = registry;
     this.audit = audit;
   }
@@ -124,7 +125,14 @@ export class ToolExecutor {
       const forbidden = scanForForbiddenInput(input);
       if (forbidden) throw new ToolExecutionError('WEFT-POLICY-001', forbidden);
 
-      const url = typeof input.url === 'string' ? input.url : undefined;
+      const url =
+        typeof input.url === 'string'
+          ? input.url
+          : typeof input.endpoint === 'string'
+            ? input.endpoint
+            : typeof input.href === 'string'
+              ? input.href
+              : undefined;
       if (url && !isHostAllowed(url, { allowedHosts: context.egress?.allowedHosts ?? [] } as EgressPolicy)) {
         throw new ToolExecutionError('WEFT-POLICY-001', `Egress to ${new URL(url).hostname} is not allow-listed`);
       }
@@ -147,15 +155,24 @@ export class ToolExecutor {
       if (!handler) throw new ToolExecutionError('WEFT-TOOL-001', `No handler registered for ${definition.id}`);
 
       const timeoutMs = Math.min(context.egress?.maxDurationMs ?? Infinity, definition.timeoutMs);
-      const output = await withTimeout(handler(input, context), timeoutMs, definition.id);
-      const safeOutput = redactOutput(typeof output === 'string' ? output : JSON.stringify(output));
-      const parsed = typeof output === 'string' ? safeOutput : (() => {
-        try {
-          return JSON.parse(safeOutput) as unknown;
-        } catch {
-          return safeOutput;
-        }
-      })();
+      const output = await withTimeout(
+        (signal) => handler(input, { ...context, signal }),
+        timeoutMs,
+        definition.id,
+        context.signal,
+      );
+      if (output === undefined) {
+        throw new ToolExecutionError('WEFT-TOOL-003', `Tool ${definition.id} returned undefined output`, {
+          retryable: true,
+        });
+      }
+      // String output is redacted as text; structured output goes through a
+      // JSON round-trip so secret-shaped strings anywhere inside are redacted
+      // without changing the value's shape.
+      const parsed =
+        typeof output === 'string'
+          ? redactOutput(output)
+          : (JSON.parse(redactOutput(JSON.stringify(output))) as unknown);
       const validated = this.registry.validateOutput(definition, parsed);
       return finish('completed', validated);
     } catch (error) {
@@ -174,19 +191,32 @@ export class ToolExecutor {
   }
 }
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, toolId: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function withTimeout<T>(
+  invoke: (signal: AbortSignal) => Promise<T>,
+  timeoutMs: number,
+  toolId: string,
+  parentSignal?: AbortSignal,
+): Promise<T> {
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort(parentSignal?.reason);
+  if (parentSignal) {
+    if (parentSignal.aborted) controller.abort(parentSignal.reason);
+    else parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  }
+  let rejectTimedOut: (error: Error) => void = () => undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    rejectTimedOut = reject;
+  });
+  const timer = setTimeout(() => {
+    controller.abort(new Error(`Tool ${toolId} timed out after ${timeoutMs}ms`));
+    rejectTimedOut(
+      new ToolExecutionError('WEFT-TOOL-003', `Tool ${toolId} timed out after ${timeoutMs}ms`, { retryable: true }),
+    );
+  }, timeoutMs);
   try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new ToolExecutionError('WEFT-TOOL-003', `Tool ${toolId} timed out after ${timeoutMs}ms`, { retryable: true })),
-          timeoutMs,
-        );
-      }),
-    ]);
+    return await Promise.race([invoke(controller.signal), timeoutPromise]);
   } finally {
-    if (timer) clearTimeout(timer);
+    clearTimeout(timer);
+    parentSignal?.removeEventListener('abort', onParentAbort);
   }
 }

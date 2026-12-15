@@ -127,7 +127,7 @@ export class ApprovalsService {
       }, correlationId);
       throw WeftException.conflict(
         'Decision rejected: the presented operation fingerprint does not match the recorded approval fingerprint',
-        'WEFT-POLICY-002',
+        'WEFT-POLICY-001',
         { presented: input.operationFingerprint, recorded: approval.operation.fingerprint },
         'Refetch the approval request and sign the exact fingerprint shown',
       );

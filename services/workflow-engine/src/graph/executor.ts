@@ -32,7 +32,7 @@ import type {
   WorkflowRunId,
   WorkflowVersion,
 } from '@weft/shared-types';
-import type { RunContext, RunResult, RunStateSnapshot } from '../types.ts';
+import type { RunContext, RunResult, RunStateSnapshot } from '../types.js';
 import type {
   ActivityOutput,
   ActivityPort,
@@ -42,10 +42,11 @@ import type {
   ExecutorControl,
   ExecutorIds,
   PolicyDecision,
-} from '../types.ts';
-import { PolicyGuard, PolicyViolationError } from '../policy/policy-guard.ts';
-import { RunEventLog } from '../events/event-log.ts';
-import { randomIdFactory, stableHash } from '../ids.ts';
+} from '../types.js';
+import { PolicyGuard, PolicyViolationError } from '../policy/policy-guard.js';
+import { RunEventLog } from '../events/event-log.js';
+import { randomIdFactory } from '../ids.js';
+import { fingerprintOperation } from '@weft/shared-types';
 import {
   buildSchedule,
   computeReadyNodes,
@@ -53,10 +54,10 @@ import {
   markSkippedNodes,
   newFrontierState,
   pruneConditionEdges,
-} from './scheduler.ts';
-import type { FrontierState, NodeOutcome, Schedule } from './scheduler.ts';
-import { applyEdgeTransform, applyTransformNode, evaluateCondition } from './expression.ts';
-import { WorkflowGraphError } from './scheduler.ts';
+} from './scheduler.js';
+import type { FrontierState, NodeOutcome, Schedule } from './scheduler.js';
+import { applyEdgeTransform, applyTransformNode, evaluateCondition } from './expression.js';
+import { WorkflowGraphError } from './scheduler.js';
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -460,6 +461,7 @@ export class GraphExecutor {
     },
   ): Promise<void> {
     const decision: PolicyDecision = await this.options.policy.authorize({
+      organizationId: ctx.organizationId,
       nodeId,
       nodeKind,
       agentId: request.agentId,
@@ -523,7 +525,7 @@ export class GraphExecutor {
             error instanceof NodeExecutionFailure || error instanceof WorkflowGraphError
               ? this.describeError(error).code
               : label === 'tool'
-                ? 'WEFT-TOOL-002'
+                ? 'WEFT-TOOL-003'
                 : 'WEFT-AGENT-001',
         };
         if (label === 'tool') {
@@ -646,7 +648,7 @@ export class GraphExecutor {
   ): Promise<ApprovalOutcome> {
     const log = this.options.log;
     const graph = this.options.graph;
-    const fingerprint = stableHash(
+    const fingerprint = fingerprintOperation([
       JSON.stringify({
         workflowVersionId: graph.id,
         contentHash: graph.contentHash,
@@ -654,7 +656,7 @@ export class GraphExecutor {
         allowedOperations: spec.allowedOperations,
         summary: spec.summary,
       }),
-    );
+    ]);
     const approvalId = this.ids.approvalId(`${ctx.runId}:${spec.nodeId}:${fingerprint}`);
     await log.emit('approval.requested', {
       nodeId: spec.nodeId,
@@ -880,7 +882,7 @@ export class GraphExecutor {
     for (const [nodeId, outcome] of this.frontier.completed) {
       if (outcome.status === 'completed') completedOutputs[nodeId as string] = outcome.output;
     }
-    await this.options.checkpoints.save({
+    const checkpoint = {
       id: this.ids.checkpointId(`${ctx.runId}:${node.id}`),
       runId: ctx.runId,
       workflowVersionId: this.options.graph.id,
@@ -893,7 +895,11 @@ export class GraphExecutor {
       inputs: this.ctxInputs,
       costUsd: this.costUsd,
       tokens: this.tokens,
-    });
+    };
+    await this.options.checkpoints.save(checkpoint);
+    if (this.options.activities.saveCheckpoint) {
+      await this.options.activities.saveCheckpoint(ctx, checkpoint);
+    }
   }
 
   // -- finalization --------------------------------------------------------

@@ -109,3 +109,37 @@ Substitutions recorded:
 | python tests (full) | `services/agent-runtime/.venv/Scripts/python.exe -m pytest -q` | PASS | 132 passed (canonical code remaps: permission-denied → WEFT-PERM-001, tool timeout → WEFT-TOOL-003, graph cycle → WEFT-GRAPH-002) |
 | connector tests | `node --test test/executor.test.ts` (connector-runtime) | PASS | 13/13 under Node 22.24 plain (strip-types default-on); output-schema mismatch now WEFT-TOOL-003 |
 | connector + workflow typecheck | `npm run typecheck -w @weft/connector-runtime` / `-w @weft/workflow-engine` | PASS | |
+
+## Phase 3 — Wire real execution path (2026-12-15)
+
+Substitutions recorded:
+
+- Tool registry: core has no DB `tool_definitions` writers, so the connector
+  registry is built from the connector catalog plus the python runtime's
+  definitions served by the new `GET /v1/tools` endpoint. Catalog provider
+  tools have no backing handler and fail honestly `WEFT-TOOL-001`.
+- `retry_from_checkpoint` uses `runner.start` with checkpoint seed outputs
+  (the engine's branch semantics): both runners' `control()` discards the
+  branch handle, so core owns finalization of the new run explicitly.
+- Temporal mode wires the client runner only: no Temporal worker entry
+  exists in the repo and no server is available locally (Docker absent), so
+  live Temporal execution remains `SKIP-BLOCKED`; factory logs a loud warn.
+- Evaluation CandidateRunner executes candidates through the agent-runtime
+  HTTP path directly (the surface `invokeAgent` uses) because a bare
+  candidate has no workflow version to run through the workflow runner.
+- Approval wakeup: in-memory runner hook persists the approval row and a
+  poller bridges row decisions into `decideApproval` (registry stays the
+  wakeup, the row is the durable source).
+- Service packages now build to `dist` (internal imports rewritten
+  `.ts`→`.js`, `exports` types=src/default=dist, register loaders added to
+  connector/evaluation tests); core build prebuilds packages+services.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| full build chain | `npm run build -w services/core-api` | PASS | Prebuilds shared packages + 4 services to dist, then core-api; exit 0 |
+| built boot + health | built core-api (dev auth, generated secret), `GET /api/v1/platform/health` | PASS | HTTP 200; realtime `connected` with gateway stats (in-process gateway attached in main.ts) |
+| runs wiring spec | `npm test -w services/core-api -- test/runs-wiring.spec.ts` | PASS | Real in-memory runner + adapters + fake runtime port: start → approval pause → tampered fingerprint rejected 403 `WEFT-POLICY-001` → failed; retry_from_checkpoint → NEW run id, parent unchanged; correct approval → agent.started → run.completed |
+| connector tests | `npm test -w @weft/connector-runtime` | PASS | 19/19 (ajv validation, abort-on-timeout signal, nested sandbox scan, endpoint egress, https-only, string redaction, required audit sink) |
+| workflow tests | `npm test -w @weft/workflow-engine` | PASS | 26/26 before Phase 4 additions |
+| evaluation tests | `npm test -w @weft/evaluation-service` | PASS | 8/8 |
+| typechecks | connector/evaluation/workflow/gateway/core | PASS | All exit 0 after Phase 3 edits |

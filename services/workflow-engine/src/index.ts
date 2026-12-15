@@ -6,24 +6,24 @@
  * scheduler, the policy guard, checkpoints and the event log.
  */
 
-export { GraphExecutor } from './graph/executor.ts';
-export type { ExecutorOptions } from './graph/executor.ts';
+export { GraphExecutor } from './graph/executor.js';
+export type { ExecutorOptions } from './graph/executor.js';
 export {
   ApprovalExpiredError,
   ApprovalRejectedError,
   BudgetExceededError,
   NodeExecutionFailure,
   RunCancelledError,
-} from './graph/executor.ts';
+} from './graph/executor.js';
 
-export * from './graph/scheduler.ts';
-export * from './graph/expression.ts';
+export * from './graph/scheduler.js';
+export * from './graph/expression.js';
 
 export {
   RunEventLog,
   syntheticEventId,
-} from './events/event-log.ts';
-export type { EmitFields, EventSink, RunEventLogBase } from './events/event-log.ts';
+} from './events/event-log.js';
+export type { EmitFields, EventSink, RunEventLogBase } from './events/event-log.js';
 
 export {
   PolicyGuard,
@@ -31,18 +31,18 @@ export {
   defaultPolicySnapshot,
   executionLevelRank,
   riskWithinCeiling,
-} from './policy/policy-guard.ts';
+} from './policy/policy-guard.js';
 
 export {
   InMemoryCheckpointStore,
   createPersistingCheckpointStore,
   planBranchFromCheckpoint,
-} from './checkpoints/checkpoint-store.ts';
+} from './checkpoints/checkpoint-store.js';
 
-export { RUNNER_SEMANTICS } from './runner.ts';
+export { RUNNER_SEMANTICS } from './runner.js';
 
-export { InMemoryWorkflowRunner, PendingApprovalRegistry, withInMemoryApprovals } from './in-memory-runner.ts';
-export type { InMemoryRunnerOptions } from './in-memory-runner.ts';
+export { InMemoryWorkflowRunner, PendingApprovalRegistry, withInMemoryApprovals } from './in-memory-runner.js';
+export type { InMemoryRunnerOptions } from './in-memory-runner.js';
 
 export {
   TemporalWorkflowRunner,
@@ -50,12 +50,12 @@ export {
   CONTROL_SIGNAL,
   STATE_QUERY,
   WORKFLOW_NAME,
-} from './temporal/runner.ts';
-export type { TemporalRunnerOptions } from './temporal/runner.ts';
+} from './temporal/runner.js';
+export type { TemporalRunnerOptions } from './temporal/runner.js';
 
-export * from './temporal/activities/index.ts';
+export * from './temporal/activities/index.js';
 
-export * from './types.ts';
+export * from './types.js';
 export {
   deterministicIdFactory,
   deterministicUlid,
@@ -66,4 +66,4 @@ export {
   randomIdFactory,
   stableHash,
   ulid,
-} from './ids.ts';
+} from './ids.js';

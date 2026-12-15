@@ -58,6 +58,20 @@ class ToolDefinition:
     rate_limit_per_min: int
     provider: str = "builtin"
 
+    def to_dict(self) -> dict[str, Any]:
+        """CamelCase wire shape consumed by the core-api connector gate."""
+        return {
+            "id": self.id,
+            "version": self.version,
+            "description": self.description,
+            "inputSchema": self.input_schema,
+            "outputSchema": self.output_schema,
+            "requiredExecutionLevel": self.required_execution_level,
+            "risk": self.risk,
+            "timeoutMs": self.timeout_ms,
+            "provider": self.provider,
+        }
+
     @classmethod
     def from_config(cls, raw: dict[str, Any]) -> ToolDefinition:
         return cls(

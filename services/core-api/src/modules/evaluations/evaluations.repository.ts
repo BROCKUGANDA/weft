@@ -15,15 +15,23 @@ export interface EvaluationCaseRecord extends EvaluationCase {
   organizationId: string;
 }
 
-export interface EvaluationRunRecord extends EvaluationRun {
+export interface EvaluationRunRecord extends Omit<EvaluationRun, 'results' | 'summary'> {
   id: string;
   organizationId: string;
   dryRun: boolean;
+  results: EvaluationResultRecord[];
+  summary: Record<string, { passRate: number; avgLatencyMs: number | null; avgCostUsd: number | null }>;
 }
 
-export interface EvaluationResultRecord extends EvaluationResult {
+export interface EvaluationResultRecord
+  extends Omit<EvaluationResult, 'tokens' | 'costUsd' | 'latencyMs'> {
   id: string;
   organizationId: string;
+  /** Null + `unmeasured` when the candidate runner could not measure the metric. */
+  tokens: number | null;
+  costUsd: number | null;
+  latencyMs: number | null;
+  unmeasured?: boolean;
 }
 
 @Injectable()

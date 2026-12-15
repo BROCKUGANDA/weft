@@ -13,7 +13,7 @@ import {
   findSequenceGap,
 } from '@weft/event-protocol';
 import type { EventEnvelope, WeftEventType } from '@weft/event-protocol';
-import { newEventId, ulid } from '../ids.ts';
+import { newEventId, ulid } from '../ids.js';
 
 export interface EventSink {
   append(envelope: EventEnvelope): Promise<void>;

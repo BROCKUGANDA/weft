@@ -10,6 +10,8 @@ import { WeftExceptionFilter } from './common/weft-exception.filter';
 import { logger } from './common/logger';
 import { TokenService } from './common/token.service';
 import { resolveDriverName } from './repositories/store';
+import { REALTIME_GATEWAY } from './modules/runs/runner.token';
+import type { CreatedGateway } from '@weft/realtime-gateway';
 
 /**
  * WEFT Core API bootstrap.
@@ -62,6 +64,10 @@ async function bootstrap(): Promise<void> {
   // The filter instance is also registered through APP_FILTER; this explicit
   // registration makes bootstrapping in tests deterministic.
   app.useGlobalFilters(new WeftExceptionFilter());
+
+  // In-process realtime gateway on the same HTTP server (/api/v1/stream).
+  const gateway = app.get<CreatedGateway>(REALTIME_GATEWAY);
+  await gateway.attach(app.getHttpServer() as never);
 
   app.enableShutdownHooks();
   const port = Number(process.env.PORT ?? 4000);

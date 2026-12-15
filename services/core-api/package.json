@@ -5,7 +5,7 @@
   "description": "WEFT Core API — the authoritative control plane for the Spatial Operating System for Human-Governed AI Teams",
   "main": "dist/src/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p ../../packages/shared-types/tsconfig.build.json && tsc -p ../../packages/event-protocol/tsconfig.build.json && tsc -p ../../packages/validation-schemas/tsconfig.build.json && tsc -p ../workflow-engine/tsconfig.build.json && tsc -p ../connector-runtime/tsconfig.build.json && tsc -p ../evaluation-service/tsconfig.build.json && tsc -p ../realtime-gateway/tsconfig.build.json && tsc -p tsconfig.build.json",
     "start": "node dist/src/main.js",
     "dev": "ts-node --transpile-only -P tsconfig.json src/main.ts",
     "test": "jest",
@@ -17,10 +17,15 @@
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
+    "@temporalio/client": "^1.28.0",
     "@weft/api-contracts": "*",
+    "@weft/connector-runtime": "^0.1.0",
+    "@weft/evaluation-service": "^0.1.0",
     "@weft/event-protocol": "*",
+    "@weft/realtime-gateway": "^0.1.0",
     "@weft/shared-types": "*",
     "@weft/validation-schemas": "*",
+    "@weft/workflow-engine": "^0.1.0",
     "cookie-parser": "^1.4.7",
     "helmet": "^8.0.0",
     "ioredis": "^5.4.1",
@@ -49,10 +54,16 @@
   },
   "jest": {
     "testEnvironment": "node",
-    "setupFiles": ["<rootDir>/test/setup-env.ts"],
+    "setupFiles": [
+      "<rootDir>/test/setup-env.ts"
+    ],
     "rootDir": ".",
     "testRegex": "test/.*\\.spec\\.ts$",
-    "moduleFileExtensions": ["ts", "js", "json"],
+    "moduleFileExtensions": [
+      "ts",
+      "js",
+      "json"
+    ],
     "transform": {
       "^.+\\.ts$": [
         "ts-jest",
@@ -71,7 +82,9 @@
             "resolveJsonModule": true,
             "baseUrl": ".",
             "paths": {
-              "@weft/*": ["../../packages/*"]
+              "@weft/*": [
+                "../../packages/*"
+              ]
             }
           }
         }
@@ -84,9 +97,15 @@
       "^@weft/event-protocol$": "<rootDir>/../../packages/event-protocol/src/index.ts",
       "^@weft/api-contracts$": "<rootDir>/../../packages/api-contracts/src/index.ts",
       "^@weft/design-tokens$": "<rootDir>/../../packages/design-tokens/src/index.ts",
-      "^@weft/glyph-assets$": "<rootDir>/../../packages/glyph-assets/src/index.ts"
+      "^@weft/glyph-assets$": "<rootDir>/../../packages/glyph-assets/src/index.ts",
+      "^@weft/workflow-engine$": "<rootDir>/../workflow-engine/src/index.ts",
+      "^@weft/connector-runtime$": "<rootDir>/../connector-runtime/src/index.ts",
+      "^@weft/evaluation-service$": "<rootDir>/../evaluation-service/src/index.ts",
+      "^@weft/realtime-gateway$": "<rootDir>/../realtime-gateway/src/index.ts"
     },
-    "transformIgnorePatterns": ["node_modules/(?!@weft/)"],
+    "transformIgnorePatterns": [
+      "node_modules/(?!@weft/)"
+    ],
     "testTimeout": 30000
   }
 }

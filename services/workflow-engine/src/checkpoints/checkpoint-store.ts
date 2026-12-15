@@ -8,7 +8,7 @@
  */
 
 import type { RunState, WorkflowRunId } from '@weft/shared-types';
-import type { CheckpointStore, WorkflowCheckpoint } from '../types.ts';
+import type { CheckpointStore, WorkflowCheckpoint } from '../types.js';
 
 export class InMemoryCheckpointStore implements CheckpointStore {
   private readonly checkpoints = new Map<string, WorkflowCheckpoint>();

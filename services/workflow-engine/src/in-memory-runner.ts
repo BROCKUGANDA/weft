@@ -11,24 +11,28 @@ import type { OrganizationId, WorkflowVersion, WorkflowRunId, RunState } from '@
 import { startRunSchema } from '@weft/validation-schemas';
 import type {
   ApprovalOutcome,
+  ApprovalRequestSpec,
   CheckpointStore,
   ControlAction,
   ExecutorControl,
+  RunContext,
   RunHandle,
   RunResult,
   RunStateSnapshot,
   StartRunRequest,
+  StepRequest,
+  WorkflowCheckpoint,
   WorkflowRunner,
-} from './types.ts';
-import type { ActivityPort } from './types.ts';
-import { RunEventLog, syntheticEventId } from './events/event-log.ts';
-import type { EventSink } from './events/event-log.ts';
-import { PolicyGuard, defaultPolicySnapshot } from './policy/policy-guard.ts';
-import type { PolicySnapshot } from './types.ts';
-import { InMemoryCheckpointStore } from './checkpoints/checkpoint-store.ts';
-import { newWorkflowRunId, newCorrelationId } from './ids.ts';
-import { GraphExecutor } from './graph/executor.ts';
-import type { ExecutorOptions } from './graph/executor.ts';
+} from './types.js';
+import type { ActivityPort } from './types.js';
+import { RunEventLog, syntheticEventId } from './events/event-log.js';
+import type { EventSink } from './events/event-log.js';
+import { PolicyGuard, defaultPolicySnapshot } from './policy/policy-guard.js';
+import type { PolicySnapshot } from './types.js';
+import { InMemoryCheckpointStore } from './checkpoints/checkpoint-store.js';
+import { newWorkflowRunId, newCorrelationId } from './ids.js';
+import { GraphExecutor } from './graph/executor.js';
+import type { ExecutorOptions } from './graph/executor.js';
 
 // ---------------------------------------------------------------------------
 // Approval plumbing
@@ -63,15 +67,15 @@ export class PendingApprovalRegistry {
     key: string,
     decision: 'approved' | 'rejected',
     approver: { id: string; role: string; fingerprint?: string; note?: string },
-  ): boolean {
+  ): { accepted: boolean; reason?: 'fingerprint_mismatch' | 'not_pending' } {
     const entry = this.pending.get(key);
-    if (!entry) return false;
-    this.pending.delete(key);
+    if (!entry) return { accepted: false, reason: 'not_pending' };
     if (approver.fingerprint !== undefined && approver.fingerprint !== entry.fingerprint) {
-      // Fingerprint mismatch invalidates the decision; keep waiting.
-      this.pending.set(key, entry);
-      return false;
+      // Fingerprint mismatch is explicit (never a silent false-wait); the
+      // pending entry stays so a correct decision can still land.
+      return { accepted: false, reason: 'fingerprint_mismatch' };
     }
+    this.pending.delete(key);
     entry.resolve({
       decision,
       approvals: [
@@ -85,7 +89,7 @@ export class PendingApprovalRegistry {
         },
       ],
     });
-    return true;
+    return { accepted: true };
   }
 
   pendingKeys(): string[] {
@@ -93,13 +97,22 @@ export class PendingApprovalRegistry {
   }
 }
 
-/** Wraps a host-provided `ActivityPort` so approvals resolve through the registry. */
-export function withInMemoryApprovals(activities: ActivityPort, registry: PendingApprovalRegistry): ActivityPort {
+/**
+ * Wraps a host-provided `ActivityPort` so approvals resolve through the registry.
+ * The optional `onApprovalRequested` hook fires before the wait begins so hosts
+ * can persist an approval row (core-api does); the registry remains the wakeup.
+ */
+export function withInMemoryApprovals(
+  activities: ActivityPort,
+  registry: PendingApprovalRegistry,
+  onApprovalRequested?: (ctx: RunContext, request: ApprovalRequestSpec) => Promise<void>,
+): ActivityPort {
   return {
     invokeAgent: (ctx, node, input, signal) => activities.invokeAgent(ctx, node, input, signal),
     invokeTool: (ctx, node, input, signal) => activities.invokeTool(ctx, node, input, signal),
     verifyOutput: (ctx, node, payload, signal) => activities.verifyOutput(ctx, node, payload, signal),
-    waitForApproval: (ctx, request, signal) => {
+    waitForApproval: async (ctx, request, signal) => {
+      if (onApprovalRequested) await onApprovalRequested(ctx, request);
       const key = `${ctx.runId}:${request.nodeId}:${request.fingerprint}`;
       const promise = registry.create(key, request.nodeId, request.fingerprint, request.expiryMs);
       return new Promise<ApprovalOutcome>((resolve) => {
@@ -127,6 +140,9 @@ export function withInMemoryApprovals(activities: ActivityPort, registry: Pendin
     waitDelay: (ctx, ms, signal) => activities.waitDelay(ctx, ms, signal),
     persistPayload: (ctx, node, value) => activities.persistPayload(ctx, node, value),
     recordEvent: (ctx, envelope) => activities.recordEvent(ctx, envelope),
+    ...(activities.saveCheckpoint
+      ? { saveCheckpoint: (ctx: RunContext, checkpoint: WorkflowCheckpoint) => activities.saveCheckpoint!(ctx, checkpoint) }
+      : {}),
   };
 }
 
@@ -194,8 +210,10 @@ export interface InMemoryRunnerOptions {
   /** Resolves a published workflow version by id (from core-api or a fixture). */
   loadWorkflowVersion(workflowVersionId: string): Promise<WorkflowVersion>;
   activities: ActivityPort;
-  /** A `PolicyGuard` or a snapshot provider. */
-  policy?: PolicyGuard | (() => PolicySnapshot | Promise<PolicySnapshot>);
+  /** Fired before an approval wait begins (host persists the approval row). */
+  onApprovalRequested?: (ctx: RunContext, request: ApprovalRequestSpec) => Promise<void>;
+  /** A `PolicyGuard` or a snapshot provider (called with the step request). */
+  policy?: PolicyGuard | ((request: StepRequest) => PolicySnapshot | Promise<PolicySnapshot>);
   checkpoints?: CheckpointStore;
   /** Durable event sink (e.g. the realtime gateway's EventStore). */
   eventSink?: EventSink;
@@ -214,7 +232,7 @@ export class InMemoryWorkflowRunner implements WorkflowRunner {
   constructor(options: InMemoryRunnerOptions) {
     this.options = options;
     this.checkpoints = options.checkpoints ?? new InMemoryCheckpointStore();
-    this.activities = withInMemoryApprovals(options.activities, this.approvals);
+    this.activities = withInMemoryApprovals(options.activities, this.approvals, options.onApprovalRequested);
     this.policy =
       options.policy instanceof PolicyGuard
         ? options.policy
@@ -234,7 +252,7 @@ export class InMemoryWorkflowRunner implements WorkflowRunner {
       throw new Error(`WEFT-GRAPH-003: workflow version ${version.id} is not published`);
     }
 
-    const runId = newWorkflowRunId();
+    const runId = (rawRequest.runId ?? newWorkflowRunId()) as WorkflowRunId;
     const correlationId = rawRequest.correlationId ?? newCorrelationId();
     const log = new RunEventLog(
       {
@@ -402,7 +420,13 @@ export class InMemoryWorkflowRunner implements WorkflowRunner {
       .pendingKeys()
       .filter((key) => key.startsWith(`${runId}:${nodeId}:`));
     for (const key of candidates) {
-      if (this.approvals.decide(key, decision, approver)) return true;
+      const result = this.approvals.decide(key, decision, approver);
+      if (result.accepted) return true;
+      if (result.reason === 'fingerprint_mismatch') {
+        throw new Error(
+          `WEFT-POLICY-001: approval fingerprint mismatch for run ${runId} node ${nodeId}`,
+        );
+      }
     }
     return false;
   }

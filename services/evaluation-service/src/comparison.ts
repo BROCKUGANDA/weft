@@ -4,6 +4,8 @@ import type { EvaluationResult } from '@weft/shared-types';
 export interface CandidateSummary {
   label: string;
   passRate: number;
+  /** Failed cases / total cases for this candidate. */
+  failureRate: number;
   avgLatencyMs: number;
   avgCostUsd: number;
   avgTokens: number;
@@ -14,7 +16,11 @@ export interface CandidateSummary {
 export interface ComparisonRow {
   metric: 'passRate' | 'avgLatencyMs' | 'avgCostUsd' | 'avgTokens' | 'avgRetries';
   values: Record<string, number>;
+  /** First label holding the best value (even on a tie / all-zero). */
   bestLabel: string;
+  /** Unique winner label, or null when tied. */
+  winner: string | null;
+  reason?: string;
 }
 
 export function summarize(
@@ -32,6 +38,7 @@ export function summarize(
     out[labels[candidateId] ?? candidateId] = {
       label: labels[candidateId] ?? candidateId,
       passRate: list.length ? list.filter((r) => r.passed).length / list.length : 0,
+      failureRate: list.length ? list.filter((r) => !r.passed).length / list.length : 0,
       avgLatencyMs: average(list.map((r) => r.latencyMs)),
       avgCostUsd: average(list.map((r) => r.costUsd)),
       avgTokens: average(list.map((r) => r.tokens)),
@@ -47,7 +54,12 @@ function average(values: number[]): number {
   return Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 1000) / 1000;
 }
 
-/** Builds a comparison table. Lower is better for cost/latency/tokens/retries. */
+/**
+ * Builds a comparison table. Lower is better for cost/latency/tokens/retries.
+ * `bestLabel` is the first label holding the best value (including all-zero
+ * tables); `winner` is that label only when the best value is unique —
+ * ties yield `winner: null` with `reason: 'tie'`.
+ */
 export function compare(summaries: Record<string, CandidateSummary>): ComparisonRow[] {
   const metrics: ComparisonRow['metric'][] = ['passRate', 'avgLatencyMs', 'avgCostUsd', 'avgTokens', 'avgRetries'];
   return metrics.map((metric) => {
@@ -58,12 +70,14 @@ export function compare(summaries: Record<string, CandidateSummary>): Comparison
       const value = summary[metric];
       values[label] = value;
       const better = metric === 'passRate' ? value > bestValue : value < bestValue;
-      if (better && value !== 0) {
+      if (better) {
         bestValue = value;
         bestLabel = label;
       }
     }
-    return { metric, values, bestLabel };
+    const leaders = Object.entries(values).filter(([, v]) => v === bestValue).map(([label]) => label);
+    const winner = leaders.length === 1 ? leaders[0]! : null;
+    return { metric, values, bestLabel, winner, ...(winner === null && leaders.length > 1 ? { reason: 'tie' } : {}) };
   });
 }
 

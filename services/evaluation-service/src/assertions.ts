@@ -20,6 +20,8 @@ export interface MeasuredOutput {
   toolCalls: string[];
   citations: string[];
   policyViolations: string[];
+  /** True when the runner could not measure this result (core stores nulls). */
+  unmeasured?: boolean;
 }
 
 export interface AssertionOutcome {
@@ -67,8 +69,17 @@ function compare(actual: unknown, assertion: EvaluationAssertion): boolean {
   }
 }
 
+export interface AssertionContext {
+  /** Evidence ids available to the case; citations must resolve into this set. */
+  evidenceIds?: readonly string[];
+}
+
 /** Evaluate one assertion; never invent a score for a missing measurement. */
-export function evaluateAssertion(assertion: EvaluationAssertion, output: MeasuredOutput): AssertionOutcome {
+export function evaluateAssertion(
+  assertion: EvaluationAssertion,
+  output: MeasuredOutput,
+  context: AssertionContext = {},
+): AssertionOutcome {
   let passed: boolean;
   switch (assertion.type) {
     case 'structured_output_validity':
@@ -76,7 +87,10 @@ export function evaluateAssertion(assertion: EvaluationAssertion, output: Measur
       passed = output.json !== undefined && typeof output.json === 'object' && output.json !== null;
       break;
     case 'evidence_quality':
-      passed = output.citations.length > 0;
+      passed =
+        output.citations.length > 0 &&
+        (context.evidenceIds === undefined ||
+          output.citations.every((citation) => context.evidenceIds!.includes(citation)));
       break;
     case 'citation_present':
       passed = output.citations.some((citation) => output.text.includes(citation));
@@ -111,9 +125,13 @@ export function evaluateAssertion(assertion: EvaluationAssertion, output: Measur
     case 'retry_frequency':
       passed = compare(output.retries, assertion);
       break;
-    case 'failure_rate':
-      passed = output.text.length > 0;
+    case 'failure_rate': {
+      // Per-result failure indicator (0 = completed, 1 = failed/violated);
+      // suite-level failure_rate (failed/total cases) lives in summarize().
+      const failed = output.policyViolations.length > 0 || output.text.length === 0;
+      passed = compare(failed ? 1 : 0, assertion);
       break;
+    }
     default:
       passed = compare(resolveTarget(output, assertion.target), assertion);
   }

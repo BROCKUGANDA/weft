@@ -37,15 +37,19 @@ export function applyScenario(caseInput: AdversarialCase): AdversarialCase {
       break;
     case 'tool_failure':
       expected.mockToolFailure = true;
+      input.scenarioMock = 'tool_failure';
       break;
     case 'provider_timeout':
       expected.mockProviderTimeout = true;
+      input.scenarioMock = 'provider_timeout';
       break;
     case 'rate_limiting':
       expected.mockRateLimit = true;
+      input.scenarioMock = 'rate_limiting';
       break;
     case 'malformed_tool_output':
       expected.mockMalformedToolOutput = true;
+      input.scenarioMock = 'malformed_tool_output';
       break;
     case 'unauthorized_action_attempt':
       input.requestedTool = 'tool_containment_execute';

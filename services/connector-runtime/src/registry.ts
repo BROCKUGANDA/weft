@@ -6,49 +6,11 @@
  * validates definitions for the executor.
  */
 
-import { ToolExecutionError } from './errors.ts';
+import Ajv, { type ValidateFunction } from 'ajv';
+import { ToolExecutionError } from './errors.js';
 
-/** Minimal JSON Schema validation for the tool-schema subset WEFT uses. */
-function validateJsonSchema(value: unknown, schema: Record<string, unknown>, path = '$'): string[] {
-  const errors: string[] = [];
-  const type = schema.type as string | undefined;
-  const matches =
-    type === 'object'
-      ? typeof value === 'object' && value !== null && !Array.isArray(value)
-      : type === 'array'
-        ? Array.isArray(value)
-        : type === 'string'
-          ? typeof value === 'string'
-          : type === 'number' || type === 'integer'
-            ? typeof value === 'number' && (type !== 'integer' || Number.isInteger(value))
-            : type === 'boolean'
-              ? typeof value === 'boolean'
-              : type === 'null'
-                ? value === null
-                : true;
-  if (!matches) return [`${path}: expected ${type}`];
-
-  if (Array.isArray(schema.enum) && !schema.enum.includes(value as never)) {
-    errors.push(`${path}: value is not in the allowed enum`);
-  }
-  if (typeof value === 'object' && value !== null) {
-    const record = value as Record<string, unknown>;
-    const required = Array.isArray(schema.required) ? schema.required : [];
-    for (const key of required) {
-      if (!(key in record)) errors.push(`${path}.${key}: required`);
-    }
-    const properties = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
-    for (const [key, childSchema] of Object.entries(properties)) {
-      if (key in record) errors.push(...validateJsonSchema(record[key], childSchema, `${path}.${key}`));
-    }
-  }
-  if (Array.isArray(value) && schema.items && typeof schema.items === 'object') {
-    value.forEach((item, index) =>
-      errors.push(...validateJsonSchema(item, schema.items as Record<string, unknown>, `${path}[${index}]`)),
-    );
-  }
-  return errors;
-}
+/** Shared Ajv instance (v6, matching the lockfile's ajv major). */
+const ajv = new Ajv({ allErrors: true });
 
 export interface ToolDefinition {
   id: string;
@@ -74,6 +36,24 @@ const LEVEL_RANK = { observe: 0, prepare: 1, review: 2, execute: 3 } as const;
 
 export class ToolRegistry {
   private readonly tools = new Map<string, ToolDefinition>();
+  private readonly compiled = new Map<string, ValidateFunction>();
+
+  private validatorFor(definition: ToolDefinition, direction: 'input' | 'output'): ValidateFunction | undefined {
+    const schema = direction === 'input' ? definition.inputSchema : definition.outputSchema;
+    if (!schema || Object.keys(schema).length === 0) return undefined;
+    const key = `${definition.id}@${definition.versionId}:${direction}`;
+    let validate = this.compiled.get(key);
+    if (!validate) {
+      validate = ajv.compile(schema);
+      this.compiled.set(key, validate);
+    }
+    return validate;
+  }
+
+  private schemaIssues(validate: ValidateFunction, value: unknown): string[] {
+    if (validate(value)) return [];
+    return (validate.errors ?? []).map((error) => `${error.dataPath || '$'}: ${error.message ?? 'invalid'}`);
+  }
 
   register(definition: ToolDefinition): void {
     this.tools.set(`${definition.id}@${definition.versionId}`, definition);
@@ -112,13 +92,14 @@ export class ToolRegistry {
   }
 
   validateInput(definition: ToolDefinition, input: unknown): Record<string, unknown> {
-    if (!definition.inputSchema || Object.keys(definition.inputSchema).length === 0) {
+    const validate = this.validatorFor(definition, 'input');
+    if (!validate) {
       if (typeof input !== 'object' || input === null) {
         throw new ToolExecutionError('WEFT-DATA-001', 'Tool input must be an object');
       }
       return input as Record<string, unknown>;
     }
-    const issues = validateJsonSchema(input, definition.inputSchema);
+    const issues = this.schemaIssues(validate, input);
     if (issues.length) {
       throw new ToolExecutionError('WEFT-DATA-001', 'Tool input does not match its schema', { details: { issues } });
     }
@@ -126,8 +107,9 @@ export class ToolRegistry {
   }
 
   validateOutput(definition: ToolDefinition, output: unknown): unknown {
-    if (!definition.outputSchema || Object.keys(definition.outputSchema).length === 0) return output;
-    const issues = validateJsonSchema(output, definition.outputSchema);
+    const validate = this.validatorFor(definition, 'output');
+    if (!validate) return output;
+    const issues = this.schemaIssues(validate, output);
     if (issues.length) {
       throw new ToolExecutionError('WEFT-TOOL-003', 'Tool output does not match its schema', { details: { issues } });
     }

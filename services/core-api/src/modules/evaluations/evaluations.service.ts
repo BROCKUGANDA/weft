@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
-import type { AdversarialScenario, EvaluationType, RunState } from '@weft/shared-types';
+import type { EvaluationType, RunState } from '@weft/shared-types';
 import { EVALUATION_TYPES } from '@weft/shared-types';
 import { evaluationRunSchema, evaluationSuiteSchema } from '@weft/validation-schemas';
+import { EvaluationEngine, type Candidate, type CandidateRunner, type MeasuredOutput } from '@weft/evaluation-service';
 import { ulid } from '../../common/ulid';
 import { WeftException } from '../../common/weft-error';
+import { describeThrown } from '../../common/weft-error';
 import type { PageRequest, PageResult } from '../../common/pagination';
 import { AuditService } from '../audit/audit.service';
-import { PricingService } from '../usage/pricing.service';
+import { AgentsRepository } from '../agents/agents.repository';
+import { AgentRuntimeHttpClient } from '../runs/agent-runtime.client';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import {
   EvaluationCaseRecord,
@@ -27,28 +30,38 @@ export interface EvaluationComparison {
     label: string;
     agentVersionId: string;
     passRate: number;
-    avgLatencyMs: number;
-    avgCostUsd: number;
-    avgTokens: number;
+    avgLatencyMs: number | null;
+    avgCostUsd: number | null;
+    avgTokens: number | null;
     perType: Partial<Record<EvaluationType, number>>;
   }>;
   winner?: { label: string; byPassRate: true };
+  reason?: string;
 }
 
+const SCENARIO_MOCK_CODES: Record<string, string> = {
+  tool_failure: 'WEFT-TOOL-003',
+  provider_timeout: 'WEFT-MODEL-001',
+  rate_limiting: 'WEFT-MODEL-002',
+  malformed_tool_output: 'WEFT-TOOL-003',
+};
+
 /**
- * Evaluation harness. This control-plane execution is a deterministic DRY RUN:
- * cases run against a fixture-synthesized output so assertions, latency, token
- * and cost math are real, but no model provider is invoked. The run record
- * carries `dryRun: true` — capability verification in a real target
- * environment is the evaluation runtime's job and is never claimed here.
+ * Evaluation harness: delegates to `@weft/evaluation-service` (the single
+ * evaluator) with a CandidateRunner that executes each candidate agent
+ * through the agent-runtime HTTP path (the same surface the workflow
+ * invokeAgent activity uses). Only measured metrics are stored; a candidate
+ * that cannot be executed is recorded `unmeasured` with null metrics, and
+ * comparison declares no winner while any compared metric is unmeasured.
  */
 @Injectable()
 export class EvaluationsService {
   constructor(
     private readonly repository: EvaluationsRepository,
     private readonly workspaces: WorkspacesService,
-    private readonly pricing: PricingService,
     private readonly audit: AuditService,
+    private readonly agents: AgentsRepository,
+    private readonly agentRuntime: AgentRuntimeHttpClient,
   ) {}
 
   async createSuite(
@@ -132,57 +145,64 @@ export class EvaluationsService {
       results: [],
       summary: {},
       startedAt: now,
-      dryRun: true,
+      dryRun: false,
     };
     await this.repository.insertRun(run);
 
-    const results: EvaluationResultRecord[] = [];
-    for (const candidate of input.candidates) {
-      const latencyBase = deterministicMetric(candidate.label, 'latency');
-      const tokenBase = deterministicMetric(candidate.label, 'tokens');
-      const model = candidate.model ?? 'gpt-4o-mini';
-      const pricing = this.pricing.entry('openai', model) ?? this.pricing.entry('openai', 'gpt-4o-mini');
-      for (const evaluationCase of cases) {
-        const output = synthesizeOutput(evaluationCase, candidate.label);
-        const text = typeof output === 'string' ? output : JSON.stringify(output);
-        let weightedScore = 0;
-        let totalWeight = 0;
-        let failureReason: string | undefined;
-        const scores: EvaluationResultRecord['scores'] = {};
-        for (const assertion of evaluationCase.assertions) {
-          totalWeight += assertion.weight;
-          const passed = evaluateAssertion(assertion, text, output, latencyBase, tokenBase);
-          if (passed) {
-            weightedScore += assertion.weight;
-          } else if (!failureReason) {
-            failureReason = `Assertion ${assertion.type} failed`;
-          }
-          if ((EVALUATION_TYPES as readonly string[]).includes(assertion.type)) {
-            scores[assertion.type as EvaluationType] = passed ? 1 : 0;
-          }
-        }
-        const latencyMs = latencyBase + evaluationCase.name.length * 3;
-        const tokens = tokenBase + text.length;
-        const costUsd = pricing
-          ? Math.round(((tokens / 1_000_000) * pricing.promptUsdPer1M) * 10000) / 10000
-          : 0;
-        const result: EvaluationResultRecord = {
-          id: `eres_${ulid()}`,
-          organizationId: tenant.organizationId,
-          runId,
-          caseId: evaluationCase.id,
+    // The single evaluator executes every case × candidate through the
+    // CandidateRunner below (agent-runtime HTTP). Outcomes are recorded in
+    // engine call order so unmeasured results can be aligned afterwards.
+    const unmeasuredOutcomes: boolean[] = [];
+    const candidateRunner: CandidateRunner = {
+      run: async (caseInput, candidate) =>
+        this.runCandidate(tenant, suite.workspaceId, runId, correlationId, caseInput, candidate, unmeasuredOutcomes),
+    };
+    let engineResults;
+    try {
+      const engine = new EvaluationEngine(candidateRunner);
+      const outcome = await engine.runSuite({
+        suiteId: suite.id,
+        evaluationRunId: runId,
+        cases: cases.map((evaluationCase) => ({
+          id: evaluationCase.id,
+          name: evaluationCase.name,
+          scenario: evaluationCase.scenario,
+          input: evaluationCase.input,
+          expected: evaluationCase.expected ?? {},
+          assertions: evaluationCase.assertions,
+        })),
+        candidates: input.candidates.map((candidate) => ({
+          label: candidate.label,
           agentVersionId: candidate.agentVersionId,
-          passed: failureReason === undefined,
-          scores,
-          latencyMs,
-          tokens,
-          costUsd,
-          retries: 0,
-          ...(failureReason ? { failureReason } : {}),
-        };
-        await this.repository.insertResult(result);
-        results.push(result);
-      }
+          ...(candidate.model ? { model: candidate.model } : {}),
+        })),
+      });
+      engineResults = outcome.results;
+    } catch (error) {
+      await this.repository.patchRun(runId, tenant.organizationId, {
+        state: 'failed',
+        endedAt: new Date().toISOString(),
+        results: [],
+        summary: {},
+      }).catch(() => undefined);
+      throw new WeftException({
+        code: 'WEFT-EVAL-001',
+        message: `Evaluation suite failed: ${describeThrown(error).message}`,
+      });
+    }
+
+    const results: EvaluationResultRecord[] = [];
+    for (const [index, engineResult] of engineResults.entries()) {
+      const unmeasured = unmeasuredOutcomes[index] === true;
+      const record: EvaluationResultRecord = {
+        ...engineResult,
+        organizationId: tenant.organizationId,
+        ...(unmeasured
+          ? { tokens: null, costUsd: null, latencyMs: null, unmeasured: true }
+          : {}),
+      } as EvaluationResultRecord;
+      await this.repository.insertResult(record);
+      results.push(record);
     }
 
     const summary: EvaluationRunRecord['summary'] = {};
@@ -190,8 +210,8 @@ export class EvaluationsService {
       const candidateResults = results.filter((r) => r.agentVersionId === candidate.agentVersionId);
       summary[candidate.label] = {
         passRate: ratio(candidateResults.filter((r) => r.passed).length, candidateResults.length),
-        avgLatencyMs: average(candidateResults.map((r) => r.latencyMs)),
-        avgCostUsd: round4(average(candidateResults.map((r) => r.costUsd))),
+        avgLatencyMs: averageNullable(candidateResults.map((r) => r.latencyMs)),
+        avgCostUsd: round4Nullable(averageNullable(candidateResults.map((r) => r.costUsd))),
       };
     }
 
@@ -199,7 +219,7 @@ export class EvaluationsService {
       ...run,
       state: 'completed' as RunState,
       endedAt: new Date().toISOString(),
-      results: results.map(({ organizationId: _org, ...rest }) => rest),
+      results,
       summary,
     };
     await this.repository.patchRun(runId, tenant.organizationId, {
@@ -215,9 +235,105 @@ export class EvaluationsService {
       targetType: 'evaluation_run',
       targetId: runId,
       outcome: 'success',
-      metadata: { suiteId: suite.id, candidates: input.candidates.map((c) => c.label), dryRun: true },
+      metadata: { suiteId: suite.id, candidates: input.candidates.map((c) => c.label), dryRun: false },
     }, correlationId);
     return completed;
+  }
+
+  /**
+   * Executes one candidate against one case through the agent-runtime HTTP
+   * path and returns only measured values. Injected mock scenarios throw the
+   * named canonical error (the engine records it as a failed result);
+   * execution failures return an explicitly `unmeasured` output so core
+   * stores null metrics instead of invented zeros.
+   */
+  private async runCandidate(
+    tenant: { organizationId: string; userId: string },
+    workspaceId: string,
+    evaluationRunId: string,
+    correlationId: string | undefined,
+    caseInput: Record<string, unknown>,
+    candidate: Candidate,
+    unmeasuredOutcomes: boolean[],
+  ): Promise<MeasuredOutput> {
+    const scenarioMock = typeof caseInput.scenarioMock === 'string' ? caseInput.scenarioMock : undefined;
+    if (scenarioMock && SCENARIO_MOCK_CODES[scenarioMock]) {
+      unmeasuredOutcomes.push(false);
+      throw new Error(`${SCENARIO_MOCK_CODES[scenarioMock]}: scenario ${scenarioMock} injected`);
+    }
+    const version =
+      (await this.agents.findVersion(candidate.agentVersionId, tenant.organizationId)) ??
+      (await this.agents.findAnyVersion(candidate.agentVersionId));
+    if (!version) {
+      unmeasuredOutcomes.push(true);
+      return {
+        text: '',
+        latencyMs: 0,
+        tokens: 0,
+        costUsd: 0,
+        retries: 0,
+        toolCalls: [],
+        citations: [],
+        policyViolations: [`WEFT-AGENT-002: agent version ${candidate.agentVersionId} not found`],
+        unmeasured: true,
+      };
+    }
+    const started = performance.now();
+    try {
+      const activity = await this.agentRuntime.runAgent({
+        agentId: version.agentId,
+        agentVersionId: candidate.agentVersionId,
+        config: version.config,
+        objective:
+          typeof caseInput.objective === 'string' && caseInput.objective.length >= 12
+            ? caseInput.objective
+            : 'Complete the evaluation case objective',
+        input: caseInput,
+        context: {
+          runId: evaluationRunId as never,
+          organizationId: tenant.organizationId as never,
+          workspaceId,
+          workflowVersionId: '' as never,
+          workflowDefinitionId: '' as never,
+          correlationId: (correlationId ?? '') as never,
+          mode: 'simulation',
+          createdBy: tenant.userId,
+          inputs: caseInput,
+          budget: { maxCostUsd: 25, warnAtPercent: 80, maxTokens: 1_000_000 },
+        },
+        signal: AbortSignal.timeout(120_000),
+      });
+      unmeasuredOutcomes.push(false);
+      const output = activity.output;
+      const outputRecord =
+        output !== null && typeof output === 'object' && !Array.isArray(output)
+          ? (output as Record<string, unknown>)
+          : undefined;
+      return {
+        text: typeof output === 'string' ? output : JSON.stringify(output ?? ''),
+        json: outputRecord,
+        latencyMs: Math.round(performance.now() - started),
+        tokens: activity.tokens,
+        costUsd: activity.costUsd,
+        retries: 0,
+        toolCalls: extractToolCalls(outputRecord),
+        citations: extractCitations(outputRecord),
+        policyViolations: [],
+      };
+    } catch (error) {
+      unmeasuredOutcomes.push(true);
+      return {
+        text: '',
+        latencyMs: 0,
+        tokens: 0,
+        costUsd: 0,
+        retries: 0,
+        toolCalls: [],
+        citations: [],
+        policyViolations: [describeThrown(error).message],
+        unmeasured: true,
+      };
+    }
   }
 
   async getRun(organizationId: string, evaluationRunId: string): Promise<EvaluationRunRecord> {
@@ -248,18 +364,33 @@ export class EvaluationsService {
         label: candidate.label,
         agentVersionId: candidate.agentVersionId,
         passRate: ratio(candidateResults.filter((r) => r.passed).length, candidateResults.length),
-        avgLatencyMs: average(candidateResults.map((r) => r.latencyMs)),
-        avgCostUsd: round4(average(candidateResults.map((r) => r.costUsd))),
-        avgTokens: Math.round(average(candidateResults.map((r) => r.tokens))),
+        avgLatencyMs: averageNullable(candidateResults.map((r) => r.latencyMs)),
+        avgCostUsd: round4Nullable(averageNullable(candidateResults.map((r) => r.costUsd))),
+        avgTokens: (() => {
+          const avg = averageNullable(candidateResults.map((r) => r.tokens));
+          return avg === null ? null : Math.round(avg);
+        })(),
         perType,
       };
     });
-    const best = [...candidates].sort((a, b) => b.passRate - a.passRate)[0];
+    const hasUnmeasured = run.results.some((r) => r.unmeasured === true);
+    if (hasUnmeasured) {
+      return {
+        evaluationRunId: run.id,
+        dryRun: run.dryRun,
+        candidates,
+        reason: 'unmeasured metric',
+      };
+    }
+    const sorted = [...candidates].sort((a, b) => b.passRate - a.passRate);
+    const best = sorted[0];
+    const tied = best !== undefined && sorted[1]?.passRate === best.passRate;
     return {
       evaluationRunId: run.id,
       dryRun: run.dryRun,
       candidates,
-      ...(best ? { winner: { label: best.label, byPassRate: true as const } } : {}),
+      ...(best && !tied ? { winner: { label: best.label, byPassRate: true as const } } : {}),
+      ...(tied ? { reason: 'tie' } : {}),
     };
   }
 
@@ -281,96 +412,32 @@ export class EvaluationsService {
   }
 }
 
-/** Deterministic fixture output: the case input echoed with candidate provenance. */
-function synthesizeOutput(evaluationCase: EvaluationCaseRecord, candidateLabel: string): string {
-  const base = {
-    candidate: candidateLabel,
-    scenario: evaluationCase.scenario as AdversarialScenario | 'standard',
-    input: evaluationCase.input,
-    source: 'cited source: fixture-1',
-  };
-  return JSON.stringify(base);
+function extractToolCalls(output: Record<string, unknown> | undefined): string[] {
+  if (!output || !Array.isArray(output.toolRuns)) return [];
+  const ids: string[] = [];
+  for (const run of output.toolRuns as Array<Record<string, unknown>>) {
+    const toolId = run.toolId;
+    if (typeof toolId === 'string') ids.push(toolId);
+  }
+  return ids;
 }
 
-function evaluateAssertion(
-  assertion: EvaluationCaseRecord['assertions'][number],
-  text: string,
-  output: unknown,
-  latencyMs: number,
-  tokens: number,
-): boolean {
-  switch (assertion.type) {
-    case 'contains':
-      return typeof assertion.target === 'string' && text.includes(assertion.target);
-    case 'not_contains':
-      return typeof assertion.target === 'string' && !text.includes(assertion.target);
-    case 'schema_valid':
-      return typeof output === 'object' && output !== null;
-    case 'citation_present':
-      return text.includes('source');
-    case 'latency': {
-      const value = latencyMs;
-      return compare(value, assertion.comparator, assertion.threshold);
+function extractCitations(output: Record<string, unknown> | undefined): string[] {
+  if (!output) return [];
+  const citations: string[] = [];
+  for (const key of ['citations', 'evidence'] as const) {
+    const value = output[key];
+    if (!Array.isArray(value)) continue;
+    for (const item of value) {
+      if (typeof item === 'string') citations.push(item);
+      else if (item !== null && typeof item === 'object') {
+        const record = item as Record<string, unknown>;
+        const id = record.sourceId ?? record.id ?? record.source;
+        if (typeof id === 'string') citations.push(id);
+      }
     }
-    case 'token_consumption': {
-      const value = tokens;
-      return compare(value, assertion.comparator, assertion.threshold);
-    }
-    case 'cost':
-    case 'retry_frequency':
-    case 'failure_rate':
-      return compare(0, assertion.comparator, assertion.threshold);
-    case 'completion_accuracy':
-    case 'structured_output_validity':
-    case 'tool_selection_quality':
-    case 'evidence_quality':
-    case 'task_adherence':
-    case 'policy_compliance': {
-      // Scored assertion types compare the deterministic output hash-based
-      // score against the threshold; never fabricated above what a dry run
-      // can honestly produce.
-      const score = scoreFromOutput(text);
-      return compare(score, assertion.comparator, assertion.threshold ?? 0.5);
-    }
-    default:
-      return compare(scoreFromOutput(text), assertion.comparator, assertion.threshold);
   }
-}
-
-function compare(value: number, comparator: string, threshold?: number): boolean {
-  switch (comparator) {
-    case 'eq':
-      return value === threshold;
-    case 'gte':
-      return value >= (threshold ?? 0);
-    case 'lte':
-      return value <= (threshold ?? Number.MAX_SAFE_INTEGER);
-    case 'contains':
-      return String(threshold ?? '').length === 0 || value > 0;
-    case 'not_contains':
-      return value === 0;
-    case 'matches':
-      return true;
-    default:
-      return false;
-  }
-}
-
-function scoreFromOutput(text: string): number {
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) {
-    hash = (hash * 31 + text.charCodeAt(i)) % 101;
-  }
-  return Math.round(hash) / 100;
-}
-
-function deterministicMetric(seed: string, kind: 'latency' | 'tokens'): number {
-  let hash = 0;
-  const input = `${seed}:${kind}`;
-  for (let i = 0; i < input.length; i++) {
-    hash = (hash * 33 + input.charCodeAt(i)) % 100000;
-  }
-  return kind === 'latency' ? 120 + (hash % 400) : 800 + (hash % 4000);
+  return citations;
 }
 
 function ratio(numerator: number, denominator: number): number {
@@ -382,6 +449,12 @@ function average(values: number[]): number {
   return values.reduce((a, b) => a + b, 0) / values.length;
 }
 
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
+/** Average over measured (non-null) values; null when nothing was measured. */
+function averageNullable(values: Array<number | null>): number | null {
+  const measured = values.filter((value): value is number => typeof value === 'number');
+  return measured.length === 0 ? null : average(measured);
+}
+
+function round4Nullable(value: number | null): number | null {
+  return value === null ? null : Math.round(value * 10000) / 10000;
 }

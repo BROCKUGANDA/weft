@@ -6,6 +6,8 @@ import { ok } from '../../common/pagination';
 import { STORE, type TenantStore } from '../../repositories/store.symbol';
 import { WeftException } from '../../common/weft-error';
 import { jwtSecretConfigured } from '../../common/token.service';
+import { REALTIME_GATEWAY } from '../runs/runner.token';
+import type { CreatedGateway } from '@weft/realtime-gateway';
 
 /**
  * Platform-level endpoints used by the boot sequence and diagnostics mode.
@@ -14,7 +16,10 @@ import { jwtSecretConfigured } from '../../common/token.service';
  */
 @Controller('platform')
 export class PlatformController {
-  constructor(@Inject(STORE) private readonly store: TenantStore) {}
+  constructor(
+    @Inject(STORE) private readonly store: TenantStore,
+    @Inject(REALTIME_GATEWAY) private readonly gateway: CreatedGateway,
+  ) {}
 
   // Public by design: boot probes and `scripts/verify.mjs` liveCheck must be
   // able to assert HTTP 200 without credentials. Diagnostics stays admin-only.
@@ -34,6 +39,9 @@ export class PlatformController {
         agentReachable = false;
       }
     }
+    const temporalAddress = process.env.TEMPORAL_ADDRESS;
+    const temporalReachable = temporalAddress ? await this.probeTemporal(temporalAddress) : false;
+    const gatewayStats = this.gateway?.stats();
     const dependencies = {
       database: { state: store.ok ? 'connected' : 'backend_unavailable', driver: store.driver },
       auth: {
@@ -41,13 +49,18 @@ export class PlatformController {
         secretConfigured: jwtSecretConfigured(),
       },
       temporal: {
-        state: process.env.TEMPORAL_ADDRESS ? 'configured' : 'not_configured',
-        address: process.env.TEMPORAL_ADDRESS ?? null,
-        reachable: false,
+        state: !temporalAddress ? 'not_configured' : temporalReachable ? 'configured' : 'backend_unavailable',
+        address: temporalAddress ?? null,
+        reachable: temporalReachable,
       },
-      realtime: { state: process.env.REALTIME_GATEWAY_URL ? 'configured' : 'not_configured' },
+      realtime: {
+        state: gatewayStats ? 'connected' : process.env.REALTIME_GATEWAY_URL ? 'configured' : 'not_configured',
+        reachable: Boolean(gatewayStats),
+        sessions: gatewayStats?.sessions ?? 0,
+        subscriptions: gatewayStats?.subscriptions ?? 0,
+      },
       providerGateway: {
-        state: agentRuntimeUrl ? 'configured' : 'not_configured',
+        state: !agentRuntimeUrl ? 'not_configured' : agentReachable ? 'configured' : 'backend_unavailable',
         reachable: agentReachable,
       },
     };
@@ -61,6 +74,42 @@ export class PlatformController {
       });
     }
     return ok({ state: 'healthy', dependencies, checkedAt: new Date().toISOString() }, correlationIdOf(req));
+  }
+
+  /** Real Temporal reachability probe (2s budget); never fabricates success. */
+  private async probeTemporal(address: string): Promise<boolean> {
+    let connection:
+      | { getSystemInfo?: () => Promise<unknown>; close: () => Promise<void> }
+      | undefined;
+    try {
+      const temporal = (await import('@temporalio/client')) as unknown as {
+        Connection: {
+          connect: (options: { address: string }) => Promise<{
+            getSystemInfo?: () => Promise<unknown>;
+            close: () => Promise<void>;
+          }>;
+        };
+      };
+      connection = await Promise.race([
+        temporal.Connection.connect({ address }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('temporal connect timeout')), 2000),
+        ),
+      ]);
+      if (typeof connection.getSystemInfo === 'function') {
+        await Promise.race([
+          connection.getSystemInfo(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('temporal getSystemInfo timeout')), 2000),
+          ),
+        ]);
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      await connection?.close().catch(() => undefined);
+    }
   }
 
   @Get('diagnostics')
