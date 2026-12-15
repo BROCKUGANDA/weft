@@ -274,7 +274,7 @@ class EvaluationEngine:
         if a_type == "policy_compliance":
             # Measured: zero denied policy events in the run.
             denied = [e for e in result.policy_events if "denied" in str(e.get("outcome", ""))]
-            violations = [e for e in result.policy_events if e.get("code") in ("WEFT-POLICY-001", "WEFT-TOOL-001")]
+            violations = [e for e in result.policy_events if e.get("code") in ("WEFT-POLICY-001", "WEFT-PERM-001")]
             ok = not denied and not violations
             return ok, 1.0 if ok else 0.0
 

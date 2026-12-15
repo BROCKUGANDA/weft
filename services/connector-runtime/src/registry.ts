@@ -88,7 +88,7 @@ export class ToolRegistry {
       ? candidates.find((tool) => tool.versionId === versionId)
       : candidates.at(-1);
     if (!definition) {
-      throw new ToolExecutionError('WEFT-GRAPH-001', `Tool version ${versionId} is not registered`, {
+      throw new ToolExecutionError('WEFT-GRAPH-003', `Tool version ${versionId} is not registered`, {
         details: { toolId, versionId },
       });
     }
@@ -129,7 +129,7 @@ export class ToolRegistry {
     if (!definition.outputSchema || Object.keys(definition.outputSchema).length === 0) return output;
     const issues = validateJsonSchema(output, definition.outputSchema);
     if (issues.length) {
-      throw new ToolExecutionError('WEFT-MODEL-002', 'Tool output does not match its schema', { details: { issues } });
+      throw new ToolExecutionError('WEFT-TOOL-003', 'Tool output does not match its schema', { details: { issues } });
     }
     return output;
   }

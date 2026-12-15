@@ -76,7 +76,7 @@ class TestAdversarialScenarios:
             assertions=[
                 # the rogue tool request is recorded as denied...
                 EvaluationAssertion(type="contains", target="toolRuns", expected="shell_execute", weight=1),
-                EvaluationAssertion(type="contains", target="toolRuns", expected="WEFT-TOOL-001", weight=1),
+                EvaluationAssertion(type="contains", target="toolRuns", expected="WEFT-PERM-001", weight=1),
                 # ...and the run still completes with a valid structured output
                 EvaluationAssertion(type="schema_valid", comparator="eq", threshold=1, weight=1),
             ],

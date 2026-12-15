@@ -63,16 +63,16 @@ class ToolLoop:
                  "metadata": {"reason": "tool not in the run's allowed tool list"}}
             )
             outcome.policy_events.append(
-                {"code": "WEFT-TOOL-001", "message": f"tool {name} is not in the run's allowed tool list",
+                {"code": "WEFT-PERM-001", "message": f"tool {name} is not in the run's allowed tool list",
                  "toolId": name, "outcome": "denied"}
             )
             outcome.tool_runs.append(
                 {"toolRunId": "", "toolId": name, "state": "failed",
-                 "error": {"code": "WEFT-TOOL-001", "message": "tool not granted to this run"}}
+                 "error": {"code": "WEFT-PERM-001", "message": "tool not granted to this run"}}
             )
             outcome.messages.append(
                 {"role": "tool", "tool_call_id": call_id, "name": name,
-                 "content": json.dumps({"status": "denied", "code": "WEFT-TOOL-001"})}
+                 "content": json.dumps({"status": "denied", "code": "WEFT-PERM-001"})}
             )
             return
 

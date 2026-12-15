@@ -158,7 +158,7 @@ class TestToolInvokeEndpoint:
             },
         )
         assert response.status_code == 403
-        assert response.json()["error"]["code"] == "WEFT-TOOL-001"
+        assert response.json()["error"]["code"] == "WEFT-PERM-001"
 
     def test_invoke_unknown_tool_404(self, client):
         response = client.post(

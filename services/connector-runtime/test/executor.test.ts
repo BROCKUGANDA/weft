@@ -115,7 +115,7 @@ test('output schema validation rejects malformed tool output', async () => {
   const executor = new ToolExecutor(registry);
   executor.registerHandler(tool.id, async () => ({ unexpected: true }));
   const result = await executor.execute({ toolId: tool.id, input: { id: 'evt-1' }, permission }, context);
-  assert.equal(result.error?.code, 'WEFT-MODEL-002');
+  assert.equal(result.error?.code, 'WEFT-TOOL-003');
 });
 
 test('a slow tool is stopped at its timeout', async () => {

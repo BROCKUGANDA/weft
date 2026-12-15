@@ -284,7 +284,7 @@ class TestToolLoop:
         ctx = make_tool_context(allowed_tool_ids=["arithmetic"])
         loop = ToolLoop(tool_registry, ctx)
         outcome = await loop.run_tool_calls([{"call_id": "c1", "name": "knowledge_search", "arguments": {"query": "x"}}])
-        assert outcome.policy_events[0]["code"] == "WEFT-TOOL-001"
+        assert outcome.policy_events[0]["code"] == "WEFT-PERM-001"
         assert all(run["state"] != "completed" for run in outcome.tool_runs)
 
     @pytest.mark.asyncio

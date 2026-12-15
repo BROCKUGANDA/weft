@@ -200,7 +200,7 @@ class TestApprovalsAndSafety:
         result = await runner.run(config, OBJECTIVE, {}, ctx, documents=corpus_documents)
         denied = [event for event in result.policy_events if event.get("outcome") == "denied"]
         assert result.state == "completed"
-        assert any(event["code"] == "WEFT-TOOL-001" for event in denied) or not any(
+        assert any(event["code"] == "WEFT-PERM-001" for event in denied) or not any(
             tr["toolId"] == "document_extract" and tr["state"] == "completed" for tr in result.tool_runs
         )
 

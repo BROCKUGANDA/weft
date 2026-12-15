@@ -1,40 +1,12 @@
 import { HttpException } from '@nestjs/common';
+import { HTTP_STATUS_BY_CODE } from '@weft/shared-types';
 import type { ErrorCode, WeftErrorPayload } from '@weft/shared-types';
 
-/** Default HTTP status for every WEFT error code. */
-export const HTTP_STATUS_BY_CODE: Record<string, number> = {
-  'WEFT-AUTH-001': 401,
-  'WEFT-AUTH-002': 401,
-  'WEFT-AUTH-003': 401,
-  'WEFT-PERM-001': 403,
-  'WEFT-PERM-002': 403,
-  'WEFT-AGENT-001': 422,
-  'WEFT-AGENT-002': 404,
-  'WEFT-GRAPH-001': 422,
-  'WEFT-GRAPH-002': 404,
-  'WEFT-GRAPH-003': 409,
-  'WEFT-TOOL-001': 422,
-  'WEFT-TOOL-002': 404,
-  'WEFT-TOOL-003': 409,
-  'WEFT-MODEL-001': 422,
-  'WEFT-MODEL-002': 404,
-  'WEFT-MODEL-003': 422,
-  'WEFT-RUN-001': 409,
-  'WEFT-RUN-002': 404,
-  'WEFT-RUN-003': 409,
-  'WEFT-POLICY-001': 403,
-  'WEFT-POLICY-002': 409,
-  'WEFT-SYNC-001': 409,
-  'WEFT-SYNC-002': 409,
-  'WEFT-DATA-001': 422,
-  'WEFT-DATA-002': 404,
-  'WEFT-PLATFORM-001': 503,
-  'WEFT-PLATFORM-002': 500,
-  'WEFT-CONN-001': 502,
-  'WEFT-CONN-002': 404,
-  'WEFT-EVAL-001': 422,
-  'WEFT-INT-001': 429,
-};
+/**
+ * Default HTTP status for every WEFT error code. Canonical table lives in
+ * `@weft/shared-types` (`ids.ts`); re-exported here for existing importers.
+ */
+export { HTTP_STATUS_BY_CODE };
 
 const SEVERITY_BY_CODE: Record<string, WeftErrorPayload['severity']> = {
   'WEFT-POLICY-001': 'critical',

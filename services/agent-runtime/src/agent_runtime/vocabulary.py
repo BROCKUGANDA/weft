@@ -152,6 +152,36 @@ ADVERSARIAL_SCENARIOS: tuple[AdversarialScenario, ...] = (
 
 TERMINAL_RUN_STATES: frozenset[str] = frozenset({"completed", "failed", "cancelled", "expired"})
 
+# Mirrors of @weft/shared-types (index.ts / ids.ts); parity is enforced by
+# scripts/check-vocabulary-parity.mjs.
+ORG_ROLES: tuple[str, ...] = ("owner", "admin", "operator", "reviewer", "viewer")
+ORG_ROLE_RANK: dict[str, int] = {"owner": 4, "admin": 3, "operator": 2, "reviewer": 1, "viewer": 0}
+
+CONNECTIVITY_STATES: tuple[str, ...] = (
+    "connected",
+    "degraded",
+    "reconnecting",
+    "offline",
+    "backend_unavailable",
+    "provider_unavailable",
+    "connector_unavailable",
+    "partial_sync",
+    "auth_expired",
+)
+
+AGENT_VISUAL_STATES: tuple[str, ...] = (
+    "dormant",
+    "preparing",
+    "thinking",
+    "tool_execution",
+    "awaiting_dependency",
+    "verification",
+    "success",
+    "warning",
+    "failure",
+    "cancelled",
+)
+
 # Mission execution mode maps to the highest execution level a run may grant.
 # An agent can never raise its own level; approvals come from humans only.
 RUN_MODE_LEVEL_CEILING: dict[str, ExecutionLevel] = {

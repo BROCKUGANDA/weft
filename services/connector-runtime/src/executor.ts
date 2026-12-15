@@ -162,7 +162,7 @@ export class ToolExecutor {
       const failure =
         error instanceof ToolExecutionError
           ? error
-          : new ToolExecutionError('WEFT-TOOL-001', error instanceof Error ? error.message : String(error), {
+          : new ToolExecutionError('WEFT-TOOL-003', error instanceof Error ? error.message : String(error), {
               retryable: true,
             });
       return finish('failed', undefined, {
@@ -181,7 +181,7 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, toolId: st
       promise,
       new Promise<never>((_, reject) => {
         timer = setTimeout(
-          () => reject(new ToolExecutionError('WEFT-TOOL-001', `Tool ${toolId} timed out after ${timeoutMs}ms`, { retryable: true })),
+          () => reject(new ToolExecutionError('WEFT-TOOL-003', `Tool ${toolId} timed out after ${timeoutMs}ms`, { retryable: true })),
           timeoutMs,
         );
       }),
