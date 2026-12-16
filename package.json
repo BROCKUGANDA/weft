@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "WEFT — The Spatial Operating System for Human-Governed AI Teams",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "workspaces": [
     "packages/*",
     "services/*",

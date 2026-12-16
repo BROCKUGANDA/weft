@@ -39,6 +39,7 @@ export const API_GROUPS = [
   'policies',
   'approvals',
   'usage',
+  'billing',
   'collaboration',
   'audit',
   'platform',
@@ -176,6 +177,11 @@ export const ENDPOINTS: EndpointDefinition[] = [
   { method: 'get', path: '/usage/summary', group: 'usage', summary: 'Usage and cost summary', requiredRole: 'viewer', response: 'UsageSummary' },
   { method: 'get', path: '/usage/records', group: 'usage', summary: 'List usage records', requiredRole: 'viewer', response: 'UsageRecord[]', paginated: true },
   { method: 'get', path: '/usage/pricing', group: 'usage', summary: 'Get the versioned pricing configuration', requiredRole: 'viewer', response: 'PricingConfig' },
+
+  // ---------------------------------------------------------------- billing
+  { method: 'get', path: '/billing', group: 'billing', summary: 'Billing account, trial state and plans', requiredRole: 'viewer', response: 'BillingView' },
+  { method: 'post', path: '/billing/checkout', group: 'billing', summary: 'Start a plan checkout (payment provider)', requiredRole: 'owner', requestSchema: 'billingCheckoutSchema', response: 'BillingCheckout' },
+  { method: 'post', path: '/billing/verify', group: 'billing', summary: 'Verify a payment reference and activate the plan', requiredRole: 'owner', requestSchema: 'billingVerifySchema', response: 'BillingView' },
 
   // --------------------------------------------------------- collaboration
   { method: 'post', path: '/collaboration/sessions', group: 'collaboration', summary: 'Open a collaboration session', requiredRole: 'viewer', response: 'CollaborationSession' },

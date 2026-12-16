@@ -49,6 +49,7 @@ export const SCALAR_COLUMNS: Record<string, readonly string[]> = {
   annotations: ['sessionId', 'authorId', 'nodeId', 'body', 'position'],
   sync_conflicts: ['sessionId', 'resourceType', 'resourceId', 'clientRevision', 'serverRevision', 'state', 'proposedBy', 'resolvedAt', 'resolution'],
   usage_records: ['workspaceId', 'runId', 'agentRunId', 'provider', 'model', 'promptTokens', 'completionTokens', 'totalTokens', 'costUsd', 'pricingConfigVersion', 'occurredAt'],
+  billing_accounts: ['plan', 'status', 'trialEndsAt', 'currentPeriodEnd', 'provider', 'providerReference'],
   notifications: ['userId', 'kind', 'title', 'body', 'severity', 'readAt', 'link'],
   organization_settings: [],
   sessions: ['userId', 'refreshTokenHash', 'expiresAt', 'revokedAt', 'ip'],

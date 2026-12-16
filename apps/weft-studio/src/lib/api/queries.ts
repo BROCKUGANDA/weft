@@ -47,6 +47,8 @@ import type {
   UsageSummary,
   UserProfile,
   WorkflowDefinitionSummary,
+  BillingCheckout,
+  BillingView,
 } from './domain';
 
 // Re-exports keep page imports on one module.
@@ -752,6 +754,27 @@ export function useResolveConflict(sessionId: string) {
     mutationFn: (body: { conflictId: string; resolution: 'server' | 'client' }) =>
       apiData<SyncConflict>(routes.collaboration.resolve(sessionId), body),
     onSuccess: () => invalidate([['collaboration', sessionId, 'conflicts']]),
+  });
+}
+
+export function useBilling(): UseQueryResult<BillingView> {
+  return useQuery({
+    queryKey: ['billing'],
+    queryFn: () => apiData<BillingView>(routes.billing.get()),
+  });
+}
+
+export function useBillingCheckout() {
+  return useMutation({
+    mutationFn: () => apiData<BillingCheckout>(routes.billing.checkout(), { plan: 'pro' }),
+  });
+}
+
+export function useBillingVerify() {
+  const invalidate = useInvalidator();
+  return useMutation({
+    mutationFn: (reference: string) => apiData<BillingView>(routes.billing.verify(), { reference }),
+    onSuccess: () => invalidate([['billing']]),
   });
 }
 

@@ -373,6 +373,18 @@ export const approvalDecisionSchema = z.object({
   operationFingerprint: z.string().min(1),
 });
 
+// ---------------------------------------------------------------- billing
+
+export const billingPlanSchema = z.enum(['pro']);
+
+export const billingCheckoutSchema = z.object({
+  plan: billingPlanSchema.default('pro'),
+});
+
+export const billingVerifySchema = z.object({
+  reference: z.string().min(6).max(120),
+});
+
 // ------------------------------------------------------------- evaluations
 
 export const evaluationSuiteSchema = z.object({

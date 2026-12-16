@@ -51,6 +51,7 @@ const NAV: Array<{ section: string; items: NavItem[] }> = [
       { href: '/guard', label: 'WEFT Guard', glyph: 'navigation/guard' },
       { href: '/approvals', label: 'Approvals', glyph: 'governance/approval' },
       { href: '/usage', label: 'Usage', glyph: 'systems/database' },
+      { href: '/billing', label: 'Billing', glyph: 'governance/policy' },
     ],
   },
   {

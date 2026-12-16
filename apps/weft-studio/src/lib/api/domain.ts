@@ -224,4 +224,37 @@ export interface AuditExport {
 // delivered over the event stream). The demo fixtures exist so the UI can be
 // built and reviewed before the contract grows.
 
+// ------------------------------------------------------------------- billing
+
+export type BillingPlanId = 'trial' | 'pro';
+export type BillingStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'expired';
+
+export interface BillingPlan {
+  id: 'pro';
+  name: string;
+  priceUsd: number;
+  interval: 'month';
+  description: string;
+  features: string[];
+}
+
+export interface BillingView {
+  organizationId: string;
+  plan: BillingPlanId;
+  status: BillingStatus;
+  trialEndsAt?: string;
+  currentPeriodEnd?: string;
+  trialDaysLeft: number;
+  accessAllowed: boolean;
+  accessReason?: 'trial_expired' | 'past_due';
+  plans: BillingPlan[];
+  paymentProvider: 'paystack' | 'unconfigured';
+}
+
+export interface BillingCheckout {
+  reference: string;
+  authorizationUrl?: string;
+  configured: boolean;
+}
+
 export type { Membership, MissionId, MissionVersionId, OrganizationPolicy, RunState, UsageRecordId, WorkflowRunId };

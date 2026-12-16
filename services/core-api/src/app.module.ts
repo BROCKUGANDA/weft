@@ -23,6 +23,8 @@ import { EvaluationsModule } from './modules/evaluations/evaluations.module';
 import { PoliciesModule } from './modules/policies/policies.module';
 import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { UsageModule } from './modules/usage/usage.module';
+import { BillingModule } from './modules/billing/billing.module';
+import { BillingAccessGuard } from './common/billing.guard';
 import { CollaborationModule } from './modules/collaboration/collaboration.module';
 import { PlatformModule } from './modules/platform/platform.module';
 
@@ -54,6 +56,7 @@ import { PlatformModule } from './modules/platform/platform.module';
     PoliciesModule,
     ApprovalsModule,
     UsageModule,
+    BillingModule,
     CollaborationModule,
     PlatformModule,
   ],
@@ -62,6 +65,7 @@ import { PlatformModule } from './modules/platform/platform.module';
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: RateLimitGuard },
+    { provide: APP_GUARD, useClass: BillingAccessGuard },
     { provide: APP_FILTER, useClass: WeftExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],

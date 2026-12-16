@@ -1,25 +1,16 @@
-WEFT Original Work License (MIT-style)
+MIT License
 
 Copyright (c) 2026 WEFT contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-1. The above copyright notice and this permission notice shall be included in
-   all copies or substantial portions of the Software.
-2. The names "WEFT", the WEFT monogram, the WEFT emblem and the glyph geometry
-   are original brand assets of this project. They are included in the
-   Software for use with the Software; separate trademark rights are reserved
-   and this license does not grant permission to use them as a standalone brand
-   or to imply endorsement.
-3. Third-party dependencies (including but not limited to Node.js, Python,
-   NestJS, Zod, Temporal, PostgreSQL, Redis, Unity and the PICO SDK) retain
-   their own licenses. This license does not apply to them; consult their
-   respective license texts before redistribution.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -28,10 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-Original-work statement: all source code, documentation, brand assets and glyph
-geometry in this repository were created for WEFT. The glyph family is original
-geometry (32-unit viewBox, 1.75-unit stroke, round terminals) and is not derived
-from any third-party icon library. Generated artifacts are derived from the
-canonical sources in `packages/`; see `CONTRIBUTING.md` for the rules that keep
-them consistent.

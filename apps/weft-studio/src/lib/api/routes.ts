@@ -191,6 +191,11 @@ export const routes = {
     records: (query?: Record<string, unknown>) => call('get', '/usage/records', {}, query),
     pricing: () => call('get', '/usage/pricing'),
   },
+  billing: {
+    get: () => call('get', '/billing'),
+    checkout: () => call('post', '/billing/checkout'),
+    verify: () => call('post', '/billing/verify'),
+  },
   collaboration: {
     openSession: () => call('post', '/collaboration/sessions'),
     session: (sessionId: string) => call('get', '/collaboration/sessions/{sessionId}', { sessionId }),
