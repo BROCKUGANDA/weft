@@ -7,7 +7,6 @@
  */
 
 import { createServer as createHttpServer, type Server } from 'node:http';
-import { pathToFileURL } from 'node:url';
 import { createEnvTokenAuthenticator } from './auth.js';
 import { createGateway, type CreatedGateway } from './index.js';
 import { InMemoryEventStore, PostgresEventStore } from './resume.js';
@@ -54,8 +53,10 @@ export async function startStandaloneGateway(): Promise<StandaloneGateway> {
   return standalone;
 }
 
+// Entry guard without import.meta so CJS consumers (core-api jest) can import
+// the package index without a SyntaxError.
 const entry = process.argv[1];
-if (entry && import.meta.url === pathToFileURL(entry).href) {
+if (entry && /(^|[\\/])server\.(ts|js|mjs|cjs)$/.test(entry)) {
   startStandaloneGateway().catch((error: unknown) => {
     console.error('[weft-gateway] failed to start', error);
     process.exit(1);

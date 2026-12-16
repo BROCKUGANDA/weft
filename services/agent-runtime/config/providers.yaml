@@ -70,3 +70,33 @@ providers:
           tools: true
           structured_output: true
           streaming: true
+
+  - name: gemini
+    adapter: openai_compatible
+    description: >
+      Google Gemini via the OpenAI-compatible endpoint. The credential comes
+      exclusively from GEMINI_API_KEY. Models below were confirmed present by
+      the Gemini models-discovery API on 2026-12-15. This entry stays
+      enabled:false in git; operators enable it locally once quota and
+      pricing are confirmed.
+    base_url: "https://generativelanguage.googleapis.com/v1beta/openai"
+    auth_env: GEMINI_API_KEY
+    enabled: false
+    rate_limit: { requests_per_minute: 60, burst: 10 }
+    models:
+      - id: gemini-3.8-flash
+        display_name: "Gemini 3.8 Flash"
+        context_window: 1048576
+        capabilities:
+          vision: true
+          tools: true
+          structured_output: true
+          streaming: false
+      - id: gemini-3.5-flash-lite
+        display_name: "Gemini 3.5 Flash-Lite"
+        context_window: 1048576
+        capabilities:
+          vision: true
+          tools: true
+          structured_output: true
+          streaming: false

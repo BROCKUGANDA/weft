@@ -204,3 +204,41 @@ Substitutions recorded:
 | glyph drift + safety | `node scripts/check-glyphs.mjs` | PASS | 56 generated assets match committed files; no script/handler/href in generated markup |
 | token sync | `node apps/weft-studio/scripts/sync-tokens.mjs` | PASS | Writes only `src/app/tokens.css`; `src/styles/` not recreated |
 | studio e2e | `npx playwright test` (apps/weft-studio) | SKIP-BLOCKED | Requires running dev server + seeded backend; re-run at Phase 9 final verify |
+
+## Phase 6 — Provisioned + Gemini (2026-12-15)
+
+- Gemini provider added to `config/providers.yaml` (`enabled: false` in git,
+  credential only via `GEMINI_API_KEY`), using the existing
+  `openai_compatible` adapter against
+  `https://generativelanguage.googleapis.com/v1beta/openai` — no native
+  adapter needed. Models confirmed present via the Gemini models-discovery
+  API: `gemini-3.8-flash`, `gemini-3.5-flash-lite`.
+- Pricing entries added to `config/models.json` from the official pricing
+  page (Standard Paid tier, captured 2026-12-15, `verified: true`):
+  3.8 Flash $0.75/$3.75 per 1M (scheduled rise to $1.50/$7.50 on 2027-01-01 —
+  successor entry required before then); 3.5 Flash-Lite $0.30/$2.50.
+- Live provider smoke PASS through the official script (in-memory enable,
+  config file unchanged): `gemini/gemini-3.5-flash-lite`, content returned,
+  cost computed from pricing config version `2026.11.0` (verified).
+- Provisioned smokes: RLS `SKIP` (DATABASE_URL unset), Temporal `SKIP`
+  (no server at localhost:7233). Docker is absent on this machine
+  (`docker: command not found`, re-verified), so the compose stack,
+  migrations, and seed remain `SKIP-BLOCKED` until a Docker host is
+  provisioned; the in-memory path is covered by the e2e specs below.
+- INCIDENT WEAVE e2e spec (`services/core-api/test/incident-weave.e2e.spec.ts`)
+  drives the demo fixture objective through approval-gated completion.
+- Root-cause fix: realtime-gateway `server.ts` entry guard used
+  `import.meta`, which made every core-api jest suite fail with
+  `SyntaxError: Cannot use 'import.meta' outside a module` (including the
+  pre-existing runs-wiring spec). Guard now uses an argv suffix check.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| gemini discovery | Gemini `v1beta/models` with env key | PASS | `gemini-3.8-flash` + `gemini-3.5-flash-lite` present (names/limits only; key never printed) |
+| provider smoke | `node scripts/smoke/provider-smoke.mjs --provider gemini --model gemini-3.5-flash-lite --allow-disabled` | PASS | content_chars=4, cost_usd=0.000012, pricing_version=2026.11.0 (verified) |
+| python tests (full) | `services/agent-runtime/.venv/Scripts/python.exe -m pytest -q` | PASS | 139 passed with new provider/pricing config |
+| incident-weave e2e | `npm test -w @weft/core-api -- incident-weave runs-wiring` | PASS | 3/3: fixture well-formed, approval-gated completion, tampered-fingerprint rejection |
+| gateway tests + typecheck | `npm test -w @weft/realtime-gateway`, `typecheck` | PASS | 14/14; typecheck exit 0 after entry-guard fix |
+| docker stack | `docker --version` | SKIP-BLOCKED | Docker absent on this host; migrations/seed deferred to a provisioned host |
+| rls smoke | `node scripts/smoke/rls-smoke.mjs` | SKIP | DATABASE_URL is not set |
+| temporal smoke | `node scripts/smoke/temporal-smoke.mjs` | SKIP | No server at localhost:7233 |
