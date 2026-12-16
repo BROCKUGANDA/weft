@@ -31,6 +31,7 @@ COPY tsconfig.base.json ./
 # Next.js studio app — a node-service image never needs it, and building it
 # here failed on CSS/native deps irrelevant to API services.
 RUN for d in packages/* services/*; do \
+      [ -f "$d/package.json" ] || continue; \
       npm run build -w "$d" --if-present || exit 1; \
     done
 
