@@ -50,10 +50,14 @@ export class RunEventLog {
     base: RunEventLogBase,
     sink?: EventSink,
     eventIdFactory: EventIdFactory = () => newEventId(),
+    initialSequence = 0,
   ) {
     this.base = base;
     this.sink = sink;
     this.eventIdFactory = eventIdFactory;
+    // Rehydrated executions continue numbering from the checkpoint's last
+    // sequence so (run_id, seq) uniqueness holds across restarts.
+    this.sequence = initialSequence;
   }
 
   get lastSequence(): number {

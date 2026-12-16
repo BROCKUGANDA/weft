@@ -265,6 +265,7 @@ export class InMemoryWorkflowRunner implements WorkflowRunner {
       },
       this.options.eventSink,
       this.options.eventIdFactory ?? syntheticEventId,
+      rawRequest.initialSequence ?? 0,
     );
 
     await log.emit('run.created', {

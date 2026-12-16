@@ -490,6 +490,18 @@ export class RunsService {
   private async rehydrateFromCheckpoint(run: WorkflowRunRecord, correlationId: string): Promise<RunState | null> {
     const checkpoint = await this.resolveCheckpointData(run, undefined);
     if (!checkpoint) return null;
+    // Continue event numbering past BOTH the checkpoint and any events
+    // emitted after it was captured (gate pause emits approval.requested
+    // after the last checkpoint), or (run_id, seq) uniqueness collides.
+    const existingEvents = await this.store.list<{ seq?: number }>('workflow_events', {
+      organizationId: run.organizationId,
+      filters: { runId: run.id },
+      limit: 1000,
+    });
+    const initialSequence = Math.max(
+      checkpoint.sequence,
+      existingEvents.reduce((max, e) => Math.max(max, e.seq ?? 0), 0),
+    );
     const policy = await this.authorization.activePolicy(run.organizationId);
     const handle = await this.runner.start({
       runId: run.id as never,
@@ -503,6 +515,7 @@ export class RunsService {
       correlationId: correlationId as never,
       seedCompletedOutputs: checkpoint.completedOutputs,
       branchedFromCheckpointId: checkpoint.id,
+      initialSequence,
       budget: { maxCostUsd: policy.budget.perRunUsd, warnAtPercent: 80, maxTokens: 1_000_000 },
     });
     this.handles.set(run.id, handle);
@@ -514,14 +527,14 @@ export class RunsService {
   private async resolveCheckpointData(
     run: WorkflowRunRecord,
     checkpointId: string | undefined,
-  ): Promise<{ id: string; inputs: Record<string, unknown>; completedOutputs: Record<string, unknown> } | undefined> {
+  ): Promise<{ id: string; inputs: Record<string, unknown>; completedOutputs: Record<string, unknown>; sequence: number } | undefined> {
     if (checkpointId) {
       const stored = await this.store.getAny<WorkflowCheckpoint>('workflow_checkpoints', checkpointId);
       if (stored && stored.runId === run.id) {
-        return { id: stored.id, inputs: stored.inputs, completedOutputs: stored.completedOutputs };
+        return { id: stored.id, inputs: stored.inputs, completedOutputs: stored.completedOutputs, sequence: stored.sequence };
       }
       const legacy = run.checkpoints.find((c) => c.eventId === checkpointId);
-      return legacy ? { id: legacy.eventId, inputs: legacy.inputsSnapshot, completedOutputs: {} } : undefined;
+      return legacy ? { id: legacy.eventId, inputs: legacy.inputsSnapshot, completedOutputs: {}, sequence: 0 } : undefined;
     }
     const storedList = await this.store.list<WorkflowCheckpoint>('workflow_checkpoints', {
       organizationId: run.organizationId,
@@ -530,10 +543,10 @@ export class RunsService {
     });
     const latest = [...storedList].sort((a, b) => a.sequence - b.sequence).at(-1);
     if (latest) {
-      return { id: latest.id, inputs: latest.inputs, completedOutputs: latest.completedOutputs };
+      return { id: latest.id, inputs: latest.inputs, completedOutputs: latest.completedOutputs, sequence: latest.sequence };
     }
     const legacy = run.checkpoints[run.checkpoints.length - 1];
-    return legacy ? { id: legacy.eventId, inputs: legacy.inputsSnapshot, completedOutputs: {} } : undefined;
+    return legacy ? { id: legacy.eventId, inputs: legacy.inputsSnapshot, completedOutputs: {}, sequence: 0 } : undefined;
   }
 
   /** Patches the stored run/trace from the runner's terminal result (result values only). */

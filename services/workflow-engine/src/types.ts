@@ -202,6 +202,8 @@ export interface StartRunRequest {
   idempotencyKey?: string;
   /** When branching from a checkpoint: the new run continues a prior run. */
   seedCompletedOutputs?: Record<string, unknown>;
+  /** First sequence number emitted by this execution (rehydration continuity). */
+  initialSequence?: number;
   branchedFromRunId?: WorkflowRunId;
   branchedFromCheckpointId?: string;
 }
