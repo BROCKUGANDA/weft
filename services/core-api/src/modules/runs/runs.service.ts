@@ -92,7 +92,10 @@ export class RunsService {
       id: runId,
       organizationId: tenant.organizationId,
       workspaceId: await this.workspaceIdOf(tenant.organizationId, version.id),
-      missionId: input.missionId ?? '',
+      // Undefined rather than '' — Postgres FK workflow_runs_mission_id_fkey
+      // rejects the empty-string sentinel (memory store tolerated it), and
+      // toParams omits undefined fields so the column stays NULL.
+      missionId: (input.missionId ?? undefined) as never,
       workflowVersionId: version.id,
       state: 'queued',
       mode: input.mode,
