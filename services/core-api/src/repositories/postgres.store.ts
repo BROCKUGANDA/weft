@@ -83,11 +83,24 @@ export class PostgresStore implements TenantStore {
     return typeof record.organizationId === 'string' ? record.organizationId : '';
   }
 
+  /** Global tables (users/organizations/tool_definitions) have no
+   * `organization_id` or `data` column in the physical schema (0001/0004);
+   * writes to them must use scalar columns only. */
+  private hasTenantColumns(table: string): boolean {
+    return !GLOBAL_TABLES.includes(table);
+  }
+
   async put<T extends { id: string }>(table: string, record: T): Promise<void> {
     const { columns, values, data } = this.toParams(table, record as Record<string, unknown>);
-    const all = ['id', 'organization_id', ...columns, 'data'];
+    const tenant = this.hasTenantColumns(table);
+    const all = ['id', ...(tenant ? ['organization_id'] : []), ...columns, ...(tenant ? ['data'] : [])];
     const placeholders = all.map((_, i) => `$${i + 1}`);
-    const params = [record.id, (record as Record<string, unknown>).organizationId, ...values, JSON.stringify(data)];
+    const params = [
+      record.id,
+      ...(tenant ? [(record as Record<string, unknown>).organizationId] : []),
+      ...values,
+      ...(tenant ? [JSON.stringify(data)] : []),
+    ];
     const updates = all
       .filter((c) => c !== 'id')
       .map((c, i) => `${c} = $${i + 2}`);
@@ -101,9 +114,15 @@ export class PostgresStore implements TenantStore {
 
   async putIfAbsent<T extends { id: string }>(table: string, record: T): Promise<boolean> {
     const { columns, values, data } = this.toParams(table, record as Record<string, unknown>);
-    const all = ['id', 'organization_id', ...columns, 'data'];
+    const tenant = this.hasTenantColumns(table);
+    const all = ['id', ...(tenant ? ['organization_id'] : []), ...columns, ...(tenant ? ['data'] : [])];
     const placeholders = all.map((_, i) => `$${i + 1}`);
-    const params = [record.id, (record as Record<string, unknown>).organizationId, ...values, JSON.stringify(data)];
+    const params = [
+      record.id,
+      ...(tenant ? [(record as Record<string, unknown>).organizationId] : []),
+      ...values,
+      ...(tenant ? [JSON.stringify(data)] : []),
+    ];
     const sql = `INSERT INTO ${table} (${all.join(', ')}) VALUES (${placeholders.join(', ')}) ON CONFLICT (id) DO NOTHING RETURNING id`;
     return this.withClient(this.writeScope(record as Record<string, unknown>), async (client) => {
       const result = await client.query(sql, params);
@@ -175,11 +194,14 @@ export class PostgresStore implements TenantStore {
         params.push(values[i]);
         sets.push(`${columns[i]} = $${params.length}`);
       }
-      params.push(JSON.stringify(data));
-      sets.push(`data = data || $${params.length}`);
+      if (this.hasTenantColumns(table)) {
+        params.push(JSON.stringify(data));
+        sets.push(`data = data || $${params.length}`);
+      }
       // `organization_id` is never a SET target: the tenant column cannot be
       // overwritten (the old code wrote `'*'` there). Scoping lives in WHERE.
-      const scoped = organizationId !== '*';
+      // Global tables have no organization_id column: always unscoped there.
+      const scoped = organizationId !== '*' && this.hasTenantColumns(table);
       if (scoped) params.push(organizationId);
       const sql = `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $1${scoped ? ' AND organization_id = $2' : ''}`;
       const result = await client.query(sql, params);

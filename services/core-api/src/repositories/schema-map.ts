@@ -7,7 +7,7 @@
  */
 export const SCALAR_COLUMNS: Record<string, readonly string[]> = {
   users: ['email', 'displayName', 'externalSubject', 'lastLoginAt'],
-  organizations: ['name', 'slug', 'emergencyStopActive'],
+  organizations: ['name', 'slug', 'settings', 'emergencyStopActive'],
   memberships: ['userId', 'role'],
   roles: ['organizationId', 'name', 'rank'],
   permissions: ['roleId', 'resource', 'actions'],
