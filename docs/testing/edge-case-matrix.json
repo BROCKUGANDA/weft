@@ -1,5 +1,5 @@
 {
-  "matrixVersion": "1.0.0",
+  "matrixVersion": "1.1.0",
   "generatedFor": "WEFT — The Spatial Operating System for Human-Governed AI Teams",
   "schemaNote": "Machine-checked by scripts/check-edge-matrix.mjs (>=210 cases, unique ids). Every case carries: id, category, title, description, preconditions, steps, expectedBehavior, recovery, severity, automation, evidence. Evidence values are repository file paths or test names that exist in this repository.",
   "fictionalDataNote": "All referenced scenario data is fictional and lives under data/ or services/agent-runtime/fixtures/. No case describes a real customer, credential or production incident.",
@@ -3525,6 +3525,170 @@
       "severity": "medium",
       "automation": "planned",
       "evidence": "apps/weft-spatial/README.md"
+    },
+    {
+      "id": "EC-SEC-023",
+      "category": "security",
+      "title": "Concurrent duplicate idempotent requests execute the handler once",
+      "description": "Two simultaneous requests carrying the same Idempotency-Key must not both run the mutation; the atomic put-if-absent claim decides a single winner and the loser replays the stored response.",
+      "preconditions": "A mutating endpoint with the idempotency interceptor enabled and a shared store.",
+      "steps": [
+        "Fire two identical POSTs with the same Idempotency-Key concurrently.",
+        "Observe side effects (e.g. created records) and both responses."
+      ],
+      "expectedBehavior": "Exactly one execution occurs; both callers receive the same stored response; no duplicate record is created.",
+      "recovery": "None required; keys expire with the idempotency record TTL.",
+      "severity": "high",
+      "automation": "automated",
+      "evidence": "services/core-api/test/idempotency.spec.ts"
+    },
+    {
+      "id": "EC-SEC-024",
+      "category": "security",
+      "title": "Agent-runtime rejects missing or invalid service tokens",
+      "description": "When WEFT_SERVICE_TOKEN is configured, /v1/* requests without the bearer token (or with a wrong one) are rejected; without a token the runtime refuses to bind non-loopback.",
+      "preconditions": "The agent-runtime HTTP server with WEFT_SERVICE_TOKEN set (or unset with a non-loopback bind attempt).",
+      "steps": [
+        "Call an execute endpoint with no Authorization header.",
+        "Call it again with a wrong token.",
+        "Attempt a non-loopback bind with no token configured."
+      ],
+      "expectedBehavior": "401 for missing/wrong tokens; refuse-to-start for the non-loopback bind. No self-authorization downgrade path exists.",
+      "recovery": "Configure the token on both core-api and the runtime, then retry.",
+      "severity": "critical",
+      "automation": "automated",
+      "evidence": "services/agent-runtime/tests/test_api.py"
+    },
+    {
+      "id": "EC-SEC-025",
+      "category": "security",
+      "title": "Identifier/enum vocabulary drift across languages fails verification",
+      "description": "If a prefix, enum value, error code, or HTTP status mapping diverges between the TypeScript and Python mirrors, the parity check fails instead of letting runtimes disagree silently.",
+      "preconditions": "The vocabulary parity script and both mirror modules present.",
+      "steps": [
+        "Introduce a one-sided vocabulary change in a scratch copy.",
+        "Run node scripts/check-vocabulary-parity.mjs."
+      ],
+      "expectedBehavior": "The check exits non-zero naming the divergent token; with mirrors in sync it passes.",
+      "recovery": "Align the mirror and regenerate the parity report.",
+      "severity": "high",
+      "automation": "automated",
+      "evidence": "scripts/check-vocabulary-parity.mjs"
+    },
+    {
+      "id": "EC-EXE-026",
+      "category": "execution",
+      "title": "Policy flip mid-run is picked up at the next Temporal checkpoint",
+      "description": "A policy snapshot change between steps must be re-read fresh per step by the Temporal workflow, not cached at run start.",
+      "preconditions": "A Temporal workflow run paused at a checkpoint hook with a mutable policy provider.",
+      "steps": [
+        "Start a run under policy A.",
+        "Flip the policy provider to B before the next step.",
+        "Resume and observe the step's policy snapshot."
+      ],
+      "expectedBehavior": "The next step executes under snapshot B; the checkpoint payload carries no AbortSignal and the fingerprint binds the resumed operation.",
+      "recovery": "None; the fresh snapshot governs subsequent steps.",
+      "severity": "high",
+      "automation": "automated",
+      "evidence": "services/workflow-engine/test/temporal.test.ts"
+    },
+    {
+      "id": "EC-EXE-027",
+      "category": "execution",
+      "title": "Gateway refuses cross-organization subscriptions and acks carry the run id",
+      "description": "With fail-closed principal enforcement, a run subscription from another organization is denied, cross-org publishes are dropped and counted, and a successful subscribe ack echoes the runId.",
+      "preconditions": "The realtime gateway with a token authenticator and two organizations' principals.",
+      "steps": [
+        "Subscribe to a run in org B using an org A principal.",
+        "Publish an event for org B over the org A session.",
+        "Subscribe within the owning org and inspect the ack frame."
+      ],
+      "expectedBehavior": "Cross-org subscribe is denied (WEFT-PERM-001), the cross-org publish is dropped and counted, and the valid ack frame carries the runId.",
+      "recovery": "Reconnect with a principal of the owning organization.",
+      "severity": "critical",
+      "automation": "automated",
+      "evidence": "services/realtime-gateway/test/frames.test.ts"
+    },
+    {
+      "id": "EC-CON-019",
+      "category": "connectors",
+      "title": "Connector test without a real probe reports Not probed, never reachable",
+      "description": "When no probe GET is issued to the provider, the test result must say checked:false with an explanatory detail; the studio renders this as Not probed rather than a fabricated success.",
+      "preconditions": "A configured connector whose provider endpoint performs no probe in this environment.",
+      "steps": [
+        "Run Test on the connector in the studio.",
+        "Inspect the result badge and detail text."
+      ],
+      "expectedBehavior": "The result shows Not probed with the detail that only credential presence was verified; no latency or reachability is invented.",
+      "recovery": "Configure a probeable endpoint and retest to obtain a checked result.",
+      "severity": "medium",
+      "automation": "planned",
+      "evidence": "apps/weft-studio/src/app/(app)/connectors/page.tsx"
+    },
+    {
+      "id": "EC-WEB-019",
+      "category": "web_console",
+      "title": "Unknown glyph degrades to an empty aria-hidden span outside development",
+      "description": "A glyph name missing from the generated registry must not crash the shell or draw a placeholder in production builds; it renders an empty aria-hidden span and reports once per name via telemetry.",
+      "preconditions": "The studio Glyph component with a name absent from glyphs.generated.ts.",
+      "steps": [
+        "Render the glyph with a bogus name in a non-development build.",
+        "Inspect the DOM and telemetry output."
+      ],
+      "expectedBehavior": "No svg and no visible placeholder; the span is aria-hidden; exactly one telemetry report is emitted per unknown name.",
+      "recovery": "Add the glyph to @weft/glyph-assets and re-sync tokens/glyphs.",
+      "severity": "medium",
+      "automation": "automated",
+      "evidence": "apps/weft-studio/tests/glyph.test.tsx"
+    },
+    {
+      "id": "EC-WEB-020",
+      "category": "web_console",
+      "title": "Missing token usage renders Unmeasured instead of an estimated total",
+      "description": "Cost comparison must never synthesize token totals; when case results carry no recorded token counts the UI says Unmeasured.",
+      "preconditions": "An evaluation comparison whose cases have no recorded tokens field.",
+      "steps": [
+        "Open the evaluation cost comparison for such a run.",
+        "Read the totals line."
+      ],
+      "expectedBehavior": "The Unmeasured notice is shown; when tokens are recorded the summed recorded total is shown instead.",
+      "recovery": "Re-run with usage recording enabled to obtain measured totals.",
+      "severity": "medium",
+      "automation": "planned",
+      "evidence": "apps/weft-studio/src/components/evaluations/CostCompare.tsx"
+    },
+    {
+      "id": "EC-MIS-019",
+      "category": "mission_handling",
+      "title": "INCIDENT WEAVE fixture drives an approval-gated run to completion",
+      "description": "The flagship demo fixture objective (INC-2041) submitted as run inputs travels through trigger, approval gate (fingerprint-bound), and agent activity to a completed run carrying the fixture's desired outputs.",
+      "preconditions": "The core-api test harness with the in-memory store and a fake agent-runtime port returning evidence-citing output.",
+      "steps": [
+        "Start a simulation run with the fixture objective and constraints.",
+        "Approve the pending gate with the issued fingerprint.",
+        "Await completion and inspect the run events."
+      ],
+      "expectedBehavior": "Run reaches completed; events include run.created, approval.requested, agent.started, run.completed; the runtime input contains INC-2041.",
+      "recovery": "A tampered fingerprint fails the run with WEFT-POLICY-001 instead (covered by runs-wiring).",
+      "severity": "high",
+      "automation": "automated",
+      "evidence": "services/core-api/test/incident-weave.e2e.spec.ts"
+    },
+    {
+      "id": "EC-AGT-021",
+      "category": "agents",
+      "title": "Gemini provider stays disabled in git and requires the env credential",
+      "description": "The gemini entry in providers.yaml ships enabled:false; even enabled in memory it is unusable without GEMINI_API_KEY, and the smoke path computes cost from the verified pricing config rather than guessing.",
+      "preconditions": "The committed providers.yaml/models.json and (for the live variant) GEMINI_API_KEY in the environment.",
+      "steps": [
+        "Inspect the committed gemini entry's enabled flag.",
+        "Run the provider smoke with --allow-disabled and the env key present."
+      ],
+      "expectedBehavior": "enabled:false in git; the smoke prints PASS with pricing_version 2026.11.0 (verified) and never prints credential material.",
+      "recovery": "Operators enable locally only after quota and pricing confirmation.",
+      "severity": "medium",
+      "automation": "planned",
+      "evidence": "services/agent-runtime/config/providers.yaml"
     }
   ]
 }

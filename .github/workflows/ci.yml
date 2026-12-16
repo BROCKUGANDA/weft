@@ -99,6 +99,86 @@ jobs:
           node-version: "22"
       - run: node scripts/check-edge-matrix.mjs --strict
 
+  vocabulary-parity:
+    name: vocabulary-parity (TS/Python mirrors)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/check-vocabulary-parity.mjs
+
+  studio:
+    name: studio (typecheck + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w @weft/weft-studio
+      - run: npm test -w @weft/weft-studio
+
+  provisioned-smoke:
+    name: provisioned-smoke (Postgres RLS + Temporal)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: weft
+          POSTGRES_USER: weft
+          POSTGRES_PASSWORD: weft_dev_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U weft -d weft"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+      temporal:
+        image: temporalio/auto-setup:1.24.2
+        env:
+          DB: postgres
+          DB_HOST: postgres
+          DB_PORT: 5432
+          DB_USER: weft
+          DB_PWD: weft_dev_password
+          DB_NAME: temporal
+          SKIP_DB_CREATE: "false"
+        ports:
+          - 7233:7233
+          - 7234:7234
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Install PostgreSQL client (for migrate.sh)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Apply migrations
+        env:
+          DATABASE_URL: postgresql://weft:weft_dev_password@localhost:5432/weft
+        run: bash infrastructure/database/migrate.sh
+      - name: RLS smoke
+        env:
+          DATABASE_URL: postgresql://weft:weft_dev_password@localhost:5432/weft
+        run: node scripts/smoke/rls-smoke.mjs
+      - name: Temporal smoke (wait for auto-setup)
+        env:
+          TEMPORAL_ADDRESS: localhost:7233
+        run: |
+          set -eu
+          for attempt in $(seq 1 24); do
+            if node scripts/smoke/temporal-smoke.mjs; then exit 0; fi
+            echo "temporal not ready yet (attempt $attempt); retrying in 5s"
+            sleep 5
+          done
+          node scripts/smoke/temporal-smoke.mjs
+
   security:
     name: security (npm audit, pip-audit, gitleaks)
     runs-on: ubuntu-latest

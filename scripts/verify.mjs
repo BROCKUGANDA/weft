@@ -6,6 +6,12 @@
  * Prints one PASS/FAIL/SKIP line per check and a single final verdict.
  * Live services are optional: if nothing is listening, that check is skipped
  * with a clear message. Real contract/glyph drift always fails.
+ *
+ * `--strict` (or VERIFY_STRICT=1, used by CI) turns every SKIP into a
+ * failure except the live-services probe, which stays tolerable because
+ * service reachability is environment-dependent; the provisioned-smoke CI
+ * job covers live services explicitly. Strict mode also forwards
+ * `--strict` to checks that support it (edge-case matrix).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -14,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const strict = process.argv.includes('--strict') || process.env.VERIFY_STRICT === '1';
 const results = [];
 
 function childEnv() {
@@ -109,6 +116,7 @@ async function liveCheck() {
     return {
       label: 'live services',
       status: 'SKIP',
+      tolerableSkip: true,
       detail: 'nothing listening on 4000/4001/5432/6379 (start with `make compose-up PROFILE=core`)',
     };
   }
@@ -134,6 +142,7 @@ async function liveCheck() {
   return {
     label: 'live services',
     status: 'SKIP',
+    tolerableSkip: true,
     detail: `port open (${up.join(', ')}), HTTP health not 200`,
   };
 }
@@ -182,7 +191,7 @@ if (!workspacesWithTest().length) {
 results.push(script('contract (openapi)', 'check-openapi.mjs'));
 results.push(script('glyph assets', 'check-glyphs.mjs'));
 results.push(script('vocabulary parity', 'check-vocabulary-parity.mjs'));
-results.push(script('edge matrix', 'check-edge-matrix.mjs'));
+results.push(script('edge matrix', 'check-edge-matrix.mjs', strict ? ['--strict'] : []));
 results.push(script('yaml syntax', 'check-yaml.mjs'));
 results.push(script('unity structure', 'check-unity-structure.mjs'));
 results.push(await liveCheck());
@@ -195,9 +204,19 @@ for (const result of results) {
 }
 const failed = results.filter((r) => r.status === 'FAIL');
 const skipped = results.filter((r) => r.status === 'SKIP');
+const strictSkips = strict ? skipped.filter((r) => !r.tolerableSkip) : [];
 console.log(
   `\nSummary: ${results.length - failed.length - skipped.length} passed, ` +
-    `${failed.length} failed, ${skipped.length} skipped.`,
+    `${failed.length} failed, ${skipped.length} skipped` +
+    `${strict ? ` (strict: ${strictSkips.length} non-tolerable)` : ''}.`,
 );
-console.log(failed.length ? 'VERIFY: FAIL' : 'VERIFY: PASS');
-process.exit(failed.length ? 1 : 0);
+if (failed.length) {
+  console.log('VERIFY: FAIL');
+  process.exit(1);
+}
+if (strictSkips.length) {
+  console.log(`VERIFY: FAIL (strict: skipped ${strictSkips.map((r) => r.label).join(', ')})`);
+  process.exit(1);
+}
+console.log('VERIFY: PASS');
+process.exit(0);

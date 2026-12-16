@@ -1,0 +1,55 @@
+# syntax=docker/dockerfile:1.7
+# WEFT Studio (Next.js) production image. The generic node-service image
+# cannot run the studio because it starts `node dist/main.js`, while the
+# studio is served by `next start` from the `next build` output.
+#
+#   docker build -f infrastructure/docker/Dockerfile.studio \
+#     -t weft/studio .
+#
+# Build context is the repository root so workspace dependencies resolve
+# from the single lockfile, mirroring Dockerfile.node-service.
+
+ARG NODE_VERSION=22
+
+FROM node:${NODE_VERSION}-bookworm-slim AS deps
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1
+COPY package.json package-lock.json ./
+COPY packages ./packages
+COPY services ./services
+COPY apps ./apps
+RUN npm ci --ignore-scripts --no-audit --no-fund
+
+FROM deps AS build
+COPY tsconfig.base.json ./
+RUN npm run build -w @weft/weft-studio
+
+FROM deps AS prod-deps
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+ARG SERVICE_PORT=3000
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    NODE_OPTIONS=--experimental-strip-types \
+    PORT=${SERVICE_PORT} \
+    WEFT_HEALTH_URL="http://127.0.0.1:${SERVICE_PORT}/"
+
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/package.json ./package.json
+COPY --from=prod-deps /app/package-lock.json ./package-lock.json
+COPY --from=build /app/packages ./packages
+COPY --from=build /app/apps ./apps
+COPY infrastructure/docker/healthcheck-node.mjs /usr/local/bin/weft-healthcheck.mjs
+
+RUN groupadd --gid 10001 weft \
+ && useradd --uid 10001 --gid weft --create-home --shell /bin/sh weft \
+ && chown -R weft:weft /app
+USER weft
+
+EXPOSE ${SERVICE_PORT}
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["node", "/usr/local/bin/weft-healthcheck.mjs"]
+CMD ["sh", "-c", "exec npx next start -p ${PORT}"]

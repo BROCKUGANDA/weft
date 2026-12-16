@@ -180,6 +180,44 @@ for (const file of cs) {
   if (!balanced(text)) issues.push(`${name}: unbalanced delimiters`);
 }
 
+// ---------------------------------------------------------------------------
+// Contradiction guard: the spatial README must not claim facts the project
+// tree contradicts (committed lockfile/scenes/APK, promoted PICO SDK).
+// Lines carrying an explicit negation or blocked marker are exempt.
+// ---------------------------------------------------------------------------
+{
+  const readmeFile = join(PROJECT, 'README.md');
+  const lockfileMissing = !existsSync(join(PROJECT, 'Packages', 'packages-lock.json'));
+  let pendingPico = false;
+  try {
+    const m = JSON.parse(await readFile(manifestFile, 'utf8'));
+    pendingPico = Boolean(m.weftPendingDependencies?.['com.picoxr.sdk']);
+  } catch { /* manifest problems already reported above */ }
+  const apkBuilt = existsSync(join(PROJECT, 'Builds', 'Pico', 'Weft-Spatial.apk'));
+  const negated = (line) => /\b(no|not|never|without)\b|skip-blocked|blocked/i.test(line);
+
+  if (existsSync(readmeFile)) {
+    const lines = (await readFile(readmeFile, 'utf8')).split('\n');
+    lines.forEach((line, index) => {
+      const where = `README.md:${index + 1}`;
+      if (negated(line)) return;
+      if (lockfileMissing && /lockfile|packages-lock/i.test(line) && /committed/i.test(line)) {
+        issues.push(`${where}: claims a committed lockfile but Packages/packages-lock.json is absent`);
+      }
+      if (pendingPico && /PICO SDK/i.test(line) && /\b(integrated|promoted|installed|vendored)\b/i.test(line)
+        && !/release-to-confirm|pending/i.test(line)) {
+        issues.push(`${where}: claims the PICO SDK is integrated/promoted while it is RELEASE-TO-CONFIRM pending`);
+      }
+      if (scenes.length === 0 && /authored scenes/i.test(line) && /committed/i.test(line)) {
+        issues.push(`${where}: claims committed authored scenes but scenes are SceneBuilder-generated`);
+      }
+      if (!apkBuilt && /APK/i.test(line) && /\b(built|verified|produced)\b[^.\n]*\bsuccessfully\b/i.test(line)) {
+        issues.push(`${where}: claims a successful APK build but Builds/Pico/Weft-Spatial.apk is absent`);
+      }
+    });
+  }
+}
+
 if (issues.length) {
   console.error(`FAIL  Unity structure validation found ${issues.length} issue(s):`);
   for (const issue of issues.slice(0, 20)) console.error(`      - ${issue}`);

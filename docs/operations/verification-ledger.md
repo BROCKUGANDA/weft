@@ -286,3 +286,44 @@ Substitutions recorded:
 | packages lockfile | `apps/weft-spatial/Packages/packages-lock.json` | SKIP-BLOCKED | Generated only by a Unity editor first open |
 | apk build | `Weft/Build/Build APK` (editor) | SKIP-BLOCKED | No Unity editor / dotnet / csc on this host |
 | unity tests + emulator | EditMode/PlayMode + PICO emulator | SKIP-BLOCKED | Require Unity editor and emulator; neither present |
+
+## Phase 8 — CI/release hardening (2026-12-15)
+
+- `scripts/verify.mjs --strict` (or `VERIFY_STRICT=1`): every SKIP becomes a
+  failure except the live-services probe (`tolerableSkip`), which the new
+  provisioned-smoke CI job covers explicitly. Strict mode forwards
+  `--strict` to the edge-matrix check. The vocabulary-parity step was
+  already wired into the sweep (Phase 2).
+- `ci.yml` gained three jobs: `vocabulary-parity`, `studio` (typecheck +
+  tests for `@weft/weft-studio`), and `provisioned-smoke` (pgvector Postgres
+  + `temporalio/auto-setup:1.24.2` services mirroring
+  `infrastructure/docker/docker-compose.yml`; applies migrations via
+  `migrate.sh`, then runs the RLS smoke and the Temporal smoke with a
+  readiness retry loop). Existing python/security/docker jobs unchanged.
+- Edge-case matrix updated to v1.1.0: 10 new cases (EC-SEC-023/024/025,
+  EC-EXE-026/027, EC-CON-019, EC-WEB-019/020, EC-MIS-019, EC-AGT-021)
+  covering behaviors landed in Phases 1–7, each citing a real evidence file.
+- `release.yml`: published images are now signed keylessly with cosign
+  (`id-token: write`, sign by `:vX.Y.Z` tag after push); a new `sbom` job
+  generates an SPDX JSON SBOM (`anchore/sbom-action`) attached to the
+  GitHub release; the studio image (`infrastructure/docker/Dockerfile.studio`,
+  `next start` runtime — the generic node-service image cannot serve Next.js)
+  is built, pushed, and signed alongside the services.
+- Unity contradiction guard in `check-unity-structure.mjs`: fails when
+  `apps/weft-spatial/README.md` affirmatively claims a committed lockfile
+  (absent), an integrated/promoted PICO SDK (RELEASE-TO-CONFIRM pending), or a
+  successful APK build (no APK present), or committed authored scenes
+  (SceneBuilder-generated). Negated/blocked lines are exempt. Verified both
+  directions: injected contradictory lines fail with 2 issues; restored
+  README passes.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| verify strict mode | `node scripts/verify.mjs --strict` (logic inspection + summary path) | PASS | SKIP→FAIL except tolerable live probe; edge-matrix receives `--strict` (full sweep runs at Phase 9) |
+| workflow YAML | venv PyYAML `safe_load` on ci.yml/release.yml/compose | PASS | All three parse |
+| edge matrix strict | `node scripts/check-edge-matrix.mjs --strict` | PASS | 229 cases, all ids unique |
+| vocabulary parity | `node scripts/check-vocabulary-parity.mjs` | PASS | 37 prefixes, 31 error codes, 31 HTTP mappings match |
+| unity contradiction guard | inject 2 false claims → FAIL (2 issues); restore → PASS | PASS | Both directions observed |
+| docker workflows | `workflowlint` n/a locally | SKIP-BLOCKED | No Docker/actionlint on this host; first execution is the GitHub run |
+| ci.yml jobs present | grep job keys | PASS | python-tests, security, vocabulary-parity, studio, docker-build, provisioned-smoke |
+| release.yml signing/sbom/studio | grep `cosign sign`, `sbom-action`, `Dockerfile.studio` | PASS | All three wired; SBOM attached to release assets |
