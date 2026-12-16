@@ -64,13 +64,8 @@ for _ in $(seq 1 30); do
 done
 
 echo "==> Applying migrations"
-$COMPOSE exec -T core-api node services/core-api/scripts/migrate.mjs || {
-  # core-api container may not be created yet on first deploy; start it
-  # (it will fail health until migrations exist, which is fine here).
-  $COMPOSE up -d core-api >/dev/null 2>&1 || true
-  sleep 3
-  $COMPOSE exec -T core-api node services/core-api/scripts/migrate.mjs
-}
+# One-off container: core-api itself crash-loops until tables exist.
+$COMPOSE run --rm -T core-api node services/core-api/scripts/migrate.mjs
 
 echo "==> Starting application services"
 # shellcheck disable=SC2086

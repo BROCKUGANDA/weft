@@ -42,7 +42,7 @@ async function main() {
         console.log(`APPLY ${file}`);
       } catch (error) {
         await client.query('ROLLBACK');
-        throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
+        throw new Error(`Migration ${file} failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
   } finally {
