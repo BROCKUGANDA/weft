@@ -27,7 +27,11 @@ export interface UserProfileDto {
   email: string;
   displayName: string;
   createdAt: string;
-  memberships: Array<{ organizationId: string; role: string; organizationName: string }>;
+  // Shared contract (@weft/shared-types UserProfile): nested organization.
+  memberships: Array<{
+    organization: { id: string; name: string; slug: string; settings: unknown; createdAt: string };
+    role: string;
+  }>;
 }
 
 const REFRESH_TTL_DAYS = 30;
@@ -169,11 +173,19 @@ export class AuthService {
     }
     const memberships = await this.organizations.membershipsOf(userId);
     const orgs = await Promise.all(
-      memberships.map(async (m) => ({
-        organizationId: m.organizationId,
-        role: m.role,
-        organizationName: (await this.organizations.get(m.organizationId)).name,
-      })),
+      memberships.map(async (m) => {
+        const org = await this.organizations.get(m.organizationId);
+        return {
+          organization: {
+            id: org.id,
+            name: org.name,
+            slug: org.slug,
+            settings: org.settings,
+            createdAt: org.createdAt,
+          },
+          role: m.role,
+        };
+      }),
     );
     return {
       id: user.id,
