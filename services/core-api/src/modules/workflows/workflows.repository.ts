@@ -111,6 +111,7 @@ export class WorkflowsRepository {
         workflowVersionId: record.id,
         kind: node.kind,
         name: node.name,
+        position: node.position,
         createdAt: record.createdAt,
         node,
       });
