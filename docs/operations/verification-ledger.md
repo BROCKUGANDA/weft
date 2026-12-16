@@ -419,3 +419,46 @@ Substitutions recorded:
 | public api health | `curl https://api.aiazimara.com/api/v1/platform/health` | PASS | 200; database postgres connected; auth dark (`devAuthEnabled:false`) |
 | sign-in page serves | `curl -I https://weft.aiazimara.com/signin` | PASS | 200 (submit fails closed until OIDC is configured) |
 | containers | `docker compose ps` on host | PASS | postgres/redis/core-api/agent-runtime/gateway/studio up (core-api + studio healthy) |
+| live dev sign-in flow | curl POST /auth/sessions → /auth/me → workspaces → INCIDENT WEAVE run → approve → resume | PASS | 201/200s; run completed seq 1–29 continuous (rehydrated after restart) |
+
+## Post-plan hardening — first live Postgres exercises (2026-12-16)
+
+Enabling dev-auth for live testing exercised Postgres write paths the
+gated test suites had never run. Defects found and fixed (each verified
+live against `api.aiazimara.com`):
+
+- Global tables (`users`, `organizations`, `tool_definitions`) were
+  written with `organization_id`/`data` columns that do not exist
+  physically; reads scoped by tenant hit the same phantom column.
+  Store now writes scalar-only and unscoped for global tables.
+- `patch()` hardcoded the org placeholder to `$2` regardless of SET
+  count (bind-parameter mismatch on multi-column patches).
+- 23 phantom scalar columns in `schema-map.ts` (not in the physical
+  schema) broke inserts; removed in favor of the `data` JSONB
+  (migrations 0005/0006 cover the audit FK and global-table columns).
+- NOT NULL JSONB columns missing from scalars: `agent_versions.config`,
+  `mission_versions.spec/content_hash`, `tool_versions` schemas,
+  `approvals.operation`, node/annotation `position`,
+  `workflow_checkpoints.run_id`, chunk `content/workspace_id`,
+  credential `connector_id/secret_ref` — all now persisted.
+- `/auth/me` memberships used a core-local flat shape; aligned to the
+  shared nested-organization contract (studio showed NO ORGANIZATIONS).
+- Studio `apiPage` double-unwrapped the canonical `paged()` envelope
+  (bare arrays crashed pages reading `data?.data.length`); e2e mock
+  now emits the canonical single-level shape.
+- Runs left `waiting_for_approval` across a core-api restart could not
+  resume (in-memory runner registry is process-local). Resume now
+  rehydrates from the latest durable checkpoint under the same run id,
+  continuing event sequences past existing events; failures surface
+  instead of masking as "unknown run".
+- Docker build stage defects (devDeps skipped under
+  `NODE_ENV=production`, missing workspace `dist/`, Windows-lockfile
+  lightningcss binary, node-service building the Next app, studio
+  start-command paths, `NEXT_PUBLIC_WEFT_API_BASE` ARG scoping,
+  agent-runtime config-dir env, `postgres`/`redis` alias collision
+  with Coolify on the shared network).
+- Live verification after fixes: dev sign-in 201 → `/auth/me` 200 →
+  workspace create/list → INCIDENT WEAVE workflow publish → simulation
+  run → fingerprint approval → resume → `completed` with continuous
+  event sequence (agent node itself failed in simulation; run
+  completed via gate + handler).
