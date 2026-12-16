@@ -148,6 +148,7 @@ export class ContextService {
       const chunk: ChunkRecord = {
         id: `cdoc_${ulid()}`,
         organizationId: tenant.organizationId,
+        workspaceId: source.workspaceId,
         sourceId,
         documentId: document.id,
         chunkIndex: index,

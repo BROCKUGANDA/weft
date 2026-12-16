@@ -19,10 +19,10 @@ export const SCALAR_COLUMNS: Record<string, readonly string[]> = {
   agents: ['workspaceId', 'name', 'role', 'lifecycleState', 'currentVersionId', 'createdBy', 'clonedFromAgentId', 'clonedFromVersionId'],
   agent_versions: ['agentId', 'version', 'status', 'config', 'configHash', 'createdBy'],
   agent_capabilities: ['capability'],
-  tool_definitions: ['workspaceId', 'name', 'provider', 'connectorId'],
+  tool_definitions: ['workspaceId', 'name', 'provider', 'category', 'connectorId'],
   tool_versions: ['version', 'inputSchema', 'outputSchema'],
   connector_instances: ['workspaceId', 'provider', 'displayName', 'category', 'state'],
-  connector_credentials_metadata: ['kind', 'fingerprint', 'expiresAt', 'lastRotatedAt'],
+  connector_credentials_metadata: ['connectorId', 'secretRef', 'kind', 'fingerprint', 'expiresAt', 'lastRotatedAt'],
   workflow_definitions: ['workspaceId', 'name', 'currentVersionId', 'createdBy', 'revision'],
   workflow_versions: ['workflowId', 'version', 'status', 'contentHash', 'createdBy', 'publishedAt'],
   workflow_nodes: ['workflowVersionId', 'kind', 'name', 'position'],
@@ -53,7 +53,8 @@ export const SCALAR_COLUMNS: Record<string, readonly string[]> = {
   organization_settings: [],
   sessions: ['userId', 'refreshTokenHash', 'expiresAt', 'revokedAt', 'ip'],
   idempotency_keys: ['route', 'key', 'responseStatus'],
-  context_chunks: ['sourceId', 'documentId', 'chunkIndex'],
+  context_chunks: ['sourceId', 'documentId', 'chunkIndex', 'workspaceId', 'content'],
+  workflow_checkpoints: ['runId'],
 };
 
 const CAMEL_PATTERN = /([a-z0-9])([A-Z])/g;

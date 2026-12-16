@@ -18,6 +18,7 @@ export interface ContextDocumentRecord extends ContextDocument {
 export interface ChunkRecord {
   id: string;
   organizationId: string;
+  workspaceId: string;
   sourceId: string;
   documentId: string;
   chunkIndex: number;

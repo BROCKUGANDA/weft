@@ -79,7 +79,13 @@ export class ConnectorsRepository {
   }
 
   async insertCredentialMetadata(record: CredentialMetadataRecord): Promise<CredentialMetadataRecord> {
-    await this.store.put('connector_credentials_metadata', record);
+    // Physical columns connector_id/secret_ref are NOT NULL (0001); the
+    // domain record names them connectorInstanceId / (secret-store key).
+    await this.store.put('connector_credentials_metadata', {
+      ...record,
+      connectorId: record.connectorInstanceId,
+      secretRef: `cred:${record.id}`,
+    });
     return record;
   }
 
