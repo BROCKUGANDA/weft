@@ -210,8 +210,12 @@ export class PostgresStore implements TenantStore {
       // overwritten (the old code wrote `'*'` there). Scoping lives in WHERE.
       // Global tables have no organization_id column: always unscoped there.
       const scoped = organizationId !== '*' && this.hasTenantColumns(table);
-      if (scoped) params.push(organizationId);
-      const sql = `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $1${scoped ? ' AND organization_id = $2' : ''}`;
+      let orgPlaceholder = '';
+      if (scoped) {
+        params.push(organizationId);
+        orgPlaceholder = ` AND organization_id = $${params.length}`;
+      }
+      const sql = `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $1${orgPlaceholder}`;
       const result = await client.query(sql, params);
       return (result.rowCount ?? 0) > 0;
     });
