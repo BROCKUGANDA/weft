@@ -16,9 +16,9 @@ import { replaySince } from './resume.js';
 import type { EventStore } from './resume.js';
 import { HeartbeatManager } from './heartbeat.js';
 import type { HeartbeatOptions } from './heartbeat.js';
-import type { AuthenticateFn, Principal, SocketAuthInput } from './auth.ts';
-import { extractToken } from './auth.ts';
-import type { HeartbeatTarget } from './heartbeat.ts';
+import type { AuthenticateFn, Principal, SocketAuthInput } from './auth.js';
+import { extractToken } from './auth.js';
+import type { HeartbeatTarget } from './heartbeat.js';
 
 export interface GatewaySocket {
   /** Sends one serialized server frame. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Glyph } from '@/components/glyph/Glyph';
@@ -20,6 +20,10 @@ function SignInForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Until hydration attaches onSubmit, a native submit would GET the
+  // credentials into the URL. Keep the form inert until mounted.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -81,6 +85,7 @@ function SignInForm() {
             name="email"
             autoComplete="email"
             required
+            disabled={!hydrated}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             error={fieldError}
@@ -91,6 +96,7 @@ function SignInForm() {
             name="password"
             autoComplete="current-password"
             required
+            disabled={!hydrated}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -108,7 +114,7 @@ function SignInForm() {
               {formError}
             </p>
           )}
-          <Button type="submit" variant="primary" loading={busy} glyph="governance/permission">
+          <Button type="submit" variant="primary" loading={busy} disabled={!hydrated} glyph="governance/permission">
             Sign in
           </Button>
         </form>

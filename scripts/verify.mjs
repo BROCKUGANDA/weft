@@ -53,7 +53,10 @@ function script(label, file, args = []) {
 }
 
 function command(label, cmd, args, cwd = ROOT) {
-  const result = spawnSync(cmd, args, {
+  // Quote executable paths containing spaces (repository paths on Windows
+  // routinely do); shell:true concatenates without escaping.
+  const exe = /[\s"]/.test(cmd) ? `"${cmd}"` : cmd;
+  const result = spawnSync(exe, args, {
     cwd,
     encoding: 'utf8',
     shell: process.platform === 'win32',

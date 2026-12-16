@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('agent editor validates a config and reports per-field errors', async ({ page }) => {
-  await page.getByRole('link', { name: 'Agents' }).click();
+  await page.getByRole('link', { name: 'Agents', exact: true }).click();
   await page.getByRole('link', { name: /Signal triage analyst/ }).click();
 
   await expect(page.getByRole('heading', { name: 'Signal triage analyst' })).toBeVisible();

@@ -126,7 +126,9 @@ async function requestOnce<T>(call: ApiCall, path: string, body: unknown, reques
     cache: 'no-store',
   });
 
-  connectivityStore.setState('connected');
+  // Connectivity state is written by apiRequest's settle paths (success:
+  // fixture-aware; failure: backend_unavailable). Writing 'connected' here
+  // would race concurrent fixture-served requests and clobber the label.
 
   if (!response.ok) {
     const raw: unknown = await response.json().catch(() => undefined);
@@ -171,7 +173,10 @@ export async function apiRequest<T>(call: ApiCall, body?: unknown): Promise<ApiS
   for (;;) {
     try {
       const result = await requestOnce<T>(call, path, body, requestId);
-      connectivityStore.setState('connected');
+      // Fixture-served responses (X-Weft-Fixture: demo) must keep the
+      // 'fixture' state so the shell labels them 'Demo fixture' instead of
+      // claiming a live API connection.
+      connectivityStore.setState(connectivityStore.get().fixtureMode ? 'fixture' : 'connected');
       return result;
     } catch (error) {
       const networkFailed = error instanceof TypeError;

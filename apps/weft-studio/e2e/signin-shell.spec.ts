@@ -15,10 +15,10 @@ test('sign-in leads to the authenticated shell with org switcher, workspace swit
   await expect(page.getByRole('link', { name: 'WEFT Studio home' })).toBeVisible();
   await expect(page.getByLabel('Organization')).toBeVisible();
   await expect(page.getByLabel('Workspace')).toBeVisible();
-  await expect(page.getByText('API connected')).toBeVisible();
+  await expect(page.getByText('Demo fixture', { exact: true })).toBeVisible();
 
   // Nav sections present
   await expect(page.getByRole('navigation', { name: 'Console sections' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Missions' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Missions', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'WEFT Guard' })).toBeVisible();
 });

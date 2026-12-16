@@ -87,7 +87,7 @@ things happened in the environment where this documentation was written.
 | --- | --- |
 | [QA manual](testing/qa-manual.md) | How to run the test suites, the environments, evidence capture. |
 | [Edge-case matrix](testing/edge-case-matrix.md) | The human-readable view of the matrix. |
-| [`edge-case-matrix.json`](testing/edge-case-matrix.json) | The machine-readable matrix: 219 cases across eleven categories, unique ids. |
+| [`edge-case-matrix.json`](testing/edge-case-matrix.json) | The machine-readable matrix: 229 cases across eleven categories, unique ids. |
 
 ### Operations
 
@@ -200,16 +200,17 @@ does not cover.
 - **Source-grounded.** Every behavioural statement in this tree was written by
   reading the files it names. Where a document cites a file path, that path
   exists in the repository at the time of writing.
-- **Not executed.** No command in this repository was run while this
-  documentation was written. `npm test`, `npm run typecheck`,
-  `node scripts/verify.mjs` and `pytest` were **not** executed: the working
-  environment provided no shell or process execution.
-- **The edge-case matrix was machine-checked structurally.** The 219 cases in
-  `docs/testing/edge-case-matrix.json` were counted and their ids checked for
-  uniqueness by pattern inspection of the written file. A true `JSON.parse`
-  of the file was **not** performed, because no JavaScript runtime was
-  reachable. `node scripts/check-edge-matrix.mjs --strict` performs the
-  authoritative parse and count check in CI.
+- **Executed and recorded.** Every claim in this tree about *current*
+  verification state defers to
+  [`verification-ledger.md`](operations/verification-ledger.md), which records
+  dated, per-subsystem results (commands run, PASS/FAIL/SKIP with evidence).
+  `npm test`, `npm run typecheck`, `node scripts/verify.mjs`,
+  `node scripts/verify.mjs --strict`, the drift checks and `pytest` have all
+  been executed; their latest outcomes are in the ledger, not duplicated here.
+- **The edge-case matrix is machine-checked.** The 229 cases in
+  `docs/testing/edge-case-matrix.json` are really parsed and counted by
+  `node scripts/check-edge-matrix.mjs --strict` (unique ids enforced) in the
+  sweep and in CI.
 - **The Unity client was never compiled.** `apps/weft-spatial` has never been
   opened in Unity, never compiled, and never rendered. Its own
   `README.md` states this; see also
@@ -217,5 +218,8 @@ does not cover.
 - **The PICO SDK release is unconfirmed.** It is `RELEASE-TO-CONFIRM` in
   `apps/weft-spatial/Packages/manifest.json` and must be confirmed by a human
   against the PICO developer portal before a first build.
-- **The database schema was never applied.** `infrastructure/database/seed.sql`
-  and `migrate.sh` have not been executed against a live PostgreSQL instance.
+- **The database schema was applied only in provisioned environments.**
+  `migrate.sh` runs against real PostgreSQL in the CI provisioned-smoke job
+  (and the RLS smoke proves tenant isolation there). On hosts without Docker
+  it remains SKIP-BLOCKED; see the ledger for the current state per
+  environment.

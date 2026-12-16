@@ -473,25 +473,25 @@ being read as omissions.
 ## 7. Traceability
 
 The edge-case matrix in `docs/testing/edge-case-matrix.json` is the
-requirement-level test inventory. Each of its 219 cases names, in its
+requirement-level test inventory. Each of its 229 cases names, in its
 `evidence` field, the file or test that carries the behaviour under test.
 The matrix is organised by the same eleven categories as this document's
 requirement sections, so a requirement without a case is visible.
 
 | Requirement section | Matrix category | Cases |
 | --- | --- | --- |
-| 4.1 Mission handling | `mission_handling` | 18 |
+| 4.1 Mission handling | `mission_handling` | 19 |
 | 4.2 Workflow graph | `workflow_graph` | 24 |
-| 4.3 Agents | `agents` | 20 |
-| 4.4 Connectors | `connectors` | 18 |
-| 4.5 Execution | `execution` | 25 |
+| 4.3 Agents | `agents` | 21 |
+| 4.4 Connectors | `connectors` | 19 |
+| 4.5 Execution | `execution` | 27 |
 | 4.6 AI safety | `ai_safety` | 24 |
 | 4.7 Spatial experience | `spatial_experience` | 18 |
-| 4.8 Web console | `web_console` | 18 |
+| 4.8 Web console | `web_console` | 20 |
 | 4.9 Collaboration | `collaboration` | 14 |
-| 4.10 Security | `security` | 22 |
+| 4.10 Security | `security` | 25 |
 | 4.11 Recovery | `recovery` | 18 |
-| | **Total** | **219** |
+| | **Total** | **229** |
 
 ---
 

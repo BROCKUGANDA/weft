@@ -14,18 +14,19 @@ test('workspace list loads, searches and filters', async ({ page }) => {
   await page.getByRole('link', { name: 'Workspaces' }).click();
 
   await expect(page.getByRole('heading', { name: 'Workspaces' })).toBeVisible();
-  await expect(page.getByText('Incident Response')).toBeVisible();
-  await expect(page.getByText('Supplier Digest')).toBeVisible();
+  // Heading role: the workspace switcher's <option> carries the same text.
+  await expect(page.getByRole('heading', { name: 'Incident Response' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Supplier Digest' })).toBeVisible();
 
   // Search narrows to a single card
   await page.getByRole('searchbox', { name: 'Search' }).fill('supplier');
-  await expect(page.getByText('Incident Response')).toBeHidden();
-  await expect(page.getByText('Supplier Digest')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Incident Response' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Supplier Digest' })).toBeVisible();
 
   // Clearing restores all rows
   await page.getByRole('searchbox', { name: 'Search' }).fill('');
-  await expect(page.getByText('Incident Response')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Incident Response' })).toBeVisible();
 
   // Demo fixture labeling is visible (interception header)
-  await expect(page.getByText('Demo fixture')).toBeVisible();
+  await expect(page.getByText('Demo fixture', { exact: true })).toBeVisible();
 });

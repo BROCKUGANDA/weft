@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Glyph } from '@/components/glyph/Glyph';
@@ -28,6 +28,10 @@ export default function RegisterPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Until hydration attaches onSubmit, a native submit would GET the field
+  // values into the URL. Keep the form inert until mounted.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   const validate = (): boolean => {
     const next: Record<string, string> = {};
@@ -91,6 +95,7 @@ export default function RegisterPage() {
           onChange={(e) => setName(e.target.value)}
           error={errors.name}
           required
+          disabled={!hydrated}
           hint="Shown across the console."
         />
         <Input
@@ -99,6 +104,7 @@ export default function RegisterPage() {
           onChange={(e) => setSlug(e.target.value.toLowerCase())}
           error={errors.slug}
           required
+          disabled={!hydrated}
           hint="Used in URLs and exports, e.g. azimara-robotics."
         />
         <Input
@@ -108,11 +114,13 @@ export default function RegisterPage() {
           onChange={(e) => setContactEmail(e.target.value)}
           error={errors.contactEmail}
           required
+          disabled={!hydrated}
         />
         <Textarea
           label="What will this organization run? (optional)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          disabled={!hydrated}
           hint="Helps reviewers later; not sent to the model."
         />
         {offline && (
@@ -128,7 +136,7 @@ export default function RegisterPage() {
             {formError}
           </p>
         )}
-        <Button type="submit" variant="primary" loading={busy} glyph="governance/permission">
+        <Button type="submit" variant="primary" loading={busy} disabled={!hydrated} glyph="governance/permission">
           Create organization
         </Button>
       </form>

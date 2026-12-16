@@ -18,7 +18,15 @@ function envelope(data: unknown) {
   return {
     status: 200,
     contentType: 'application/json',
-    headers: { 'X-Weft-Fixture': 'demo', 'X-Correlation-Id': 'e2e_fixture' },
+    // Access-Control-Expose-Headers is required: the API base is
+    // cross-origin to the page, so without it fetch() cannot read
+    // X-Weft-Fixture and the shell never enters fixture mode.
+    headers: {
+      'X-Weft-Fixture': 'demo',
+      'X-Correlation-Id': 'e2e_fixture',
+      'Access-Control-Expose-Headers': 'X-Weft-Fixture, X-Correlation-Id',
+      'Access-Control-Allow-Origin': '*',
+    },
     body: JSON.stringify({ data, correlationId: 'e2e_fixture' }),
   };
 }

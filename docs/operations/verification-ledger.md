@@ -327,3 +327,59 @@ Substitutions recorded:
 | docker workflows | `workflowlint` n/a locally | SKIP-BLOCKED | No Docker/actionlint on this host; first execution is the GitHub run |
 | ci.yml jobs present | grep job keys | PASS | python-tests, security, vocabulary-parity, studio, docker-build, provisioned-smoke |
 | release.yml signing/sbom/studio | grep `cosign sign`, `sbom-action`, `Dockerfile.studio` | PASS | All three wired; SBOM attached to release assets |
+
+## Phase 9 — Truth reconciliation (2026-12-15)
+
+- Stale verification docs rewritten to defer to this ledger: the
+  "Not executed / no shell" honesty block in `docs/README.md` (commands have
+  since been executed and recorded here), the QA-manual sweep description
+  (vocabulary step, strict semantics, CI job list, provider-smoke credentials),
+  edge-matrix case counts (219 → 229, per-category table corrected) in
+  `docs/README.md`, `docs/testing/qa-manual.md` and
+  `docs/product/requirements.md`, and the devpost honesty statement (stale
+  test counts and the now-false "live providers not called" claim replaced
+  with ledger-backed facts). A release checklist was added
+  (`docs/operations/release-checklist.md`).
+- Studio Playwright e2e is now green (10/10) after fixing, in order:
+  production-server webServer config (dev on-demand compiles stalled every
+  routed spec), hydration-race credential leak in the sign-in/register forms
+  (forms now inert until mounted), locator strict-mode collisions with shell
+  chrome (exact matches), an agent-editor crash when versions were still
+  loading (page now gates on both queries; editor seeds via safeParse), and
+  the connectivity banner never showing the fixture label (client clobbered
+  `fixture` state with `connected`; mock now sends
+  `Access-Control-Expose-Headers` so cross-origin fetch can read
+  `X-Weft-Fixture`).
+- Final sweep exposed and fixed two more defects: `verify.mjs` spawned the
+  venv python unquoted through a shell (paths with spaces broke), and
+  `realtime-gateway/src/gateway.ts` mixed `.ts` import specifiers that broke
+  the core-api build (TS5097); both fixed and re-verified in-sweep.
+- Secret sweep over tracked files: clean. Only hits are a fake RSA block in a
+  security test fixture, `REPLACE_WITH_*` placeholders in the Kubernetes
+  secret template, and the forbidden-dev-secret denylist constant in
+  `token.service.ts`. No `AIza…` key material anywhere in git; every
+  non-simulation provider ships `enabled: false`.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| final verify (normal) | `node scripts/verify.mjs` | FAIL → fixed | First run exposed python-spawn quoting + gateway TS5097 defects (8 passed, 2 failed, 2 skipped); both fixed and re-verified green in the strict run below |
+| final verify (strict) | `node scripts/verify.mjs --strict` (venv python on PATH) | PASS | 11 passed, 0 failed, 1 tolerated skip (live services); yaml PASS (20 files) once PATH uses Windows-style entries |
+| studio e2e | `npx playwright test` (apps/weft-studio, prod server) | PASS | 10/10 specs; see Phase 9 notes for the five root causes fixed en route |
+| secret sweep | `git grep` key-shaped patterns over tracked files | PASS | Only fixtures/placeholders/denylist constant; zero `AIza…` hits |
+
+### Per-subsystem final state
+
+| Subsystem | State | Evidence |
+|---|---|---|
+| shared-types + validation-schemas (vocabulary) | PASS | ids tests; parity check (37 prefixes, 31 error codes, 31 HTTP mappings) |
+| core-api (auth, tenancy, idempotency, runs wiring) | PASS | jest incl. runs-wiring + incident-weave e2e; `build-core` PASS |
+| agent-runtime (Python) | PASS | pytest 139/139; service-token/retrieval fail-closed branches |
+| workflow-engine + Temporal workflow | PASS (tests) / SKIP-BLOCKED (live server) | 28 tests incl. checkpoint/policy-flip; no Temporal server or Docker on this host |
+| realtime-gateway | PASS | 14/14 node tests; fail-closed principal enforcement |
+| connector-runtime + evaluation-service | PASS | Workspace test suites in final sweep |
+| WEFT Studio (web console) | PASS | typecheck, 29 unit tests, Playwright e2e 10/10 (production server, fixture API) |
+| glyphs + design tokens | PASS | 56 assets match; inert-markup assertion; single tokens.css |
+| Gemini provider (live) | PASS | Official provider-smoke script: content + verified pricing cost |
+| weft-spatial (Unity/PICO) | STRUCTURE PASS / SKIP-BLOCKED (build) | `check-unity-structure` PASS incl. contradiction guard; no editor, SDK tarball, emulator or `packages-lock.json` on this host |
+| Docker/provisioned stack | SKIP-BLOCKED (local) / defined (CI) | No Docker here; CI `provisioned-smoke` job applies migrations + RLS/Temporal smokes on GitHub runners |
+| CI/release workflows | PASS (static) | YAML parses; jobs present; cosign/SBOM/studio-image wired — first GitHub execution still pending |

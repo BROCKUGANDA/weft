@@ -63,11 +63,12 @@ never be presented as application footage.
 ## Reproduction
 
 ```bash
-npm install
+npm ci
+npm run typecheck
 npm test
-python -m pytest                 # inside services/agent-runtime
-node scripts/verify.mjs
-npm run dev -w services/core-api
+services/agent-runtime/.venv/Scripts/python.exe -m pytest -q   # (or venv python on Linux)
+node scripts/verify.mjs --strict
+npm run smoke:provider -- --provider gemini --allow-disabled   # live, needs GEMINI_API_KEY
 ```
 
 With Docker: follow `docs/operations/deployment-guide.md`. With the PICO toolchain:
@@ -76,26 +77,31 @@ scene generation, APK build and emulator install.
 
 ## Honesty statement — verification status
 
-Verified in the authoring environment: production builds of the shared packages,
-the Core API and WEFT Studio (`npm run build`), followed by a live HTTP smoke test
-of the built server
-(dev sign-in → organization → workspace → mission with conservative defaults);
-all shared package tests, 19 Core API tests,
-26 workflow-engine tests, 8 gateway tests, 13 connector-runtime tests, 8 evaluation
-tests, 132 Python runtime tests, drift checks, YAML/JSON parsing, Unity structural
-validation and the 219-case matrix.
+The authoritative, dated record is
+[`docs/operations/verification-ledger.md`](../operations/verification-ledger.md);
+this statement summarizes it and must not contradict it.
+
+Verified in the authoring environment (no Docker, Unity editor, or PICO toolchain
+installed): full workspace typecheck and unit suites (including the core-api
+runs-wiring and INCIDENT WEAVE e2e specs), 139 Python runtime tests, drift checks
+(OpenAPI, glyphs, vocabulary parity, edge matrix — 229 cases, YAML), Unity
+*structural* validation (explicitly not a build), and one **live** provider call:
+the Gemini provider smoke through the real adapter with cost computed from the
+verified pricing config (`pricing_version 2026.11.0`). The studio Playwright e2e
+suite runs against fixture-intercepted API traffic; see the ledger for its latest
+recorded result.
 
 **Present in the repository but not verified at runtime here:** the complete Unity
-client (103 runtime C# files, 8 URP shaders, 7 generated scenes, the event-to-visual
-mapper, all five environments, the input state machine, the three themes and the
-glyph rasterizer), the PICO SDK integration hook, and the Docker/Temporal deployment
-configuration. Unity, the PICO SDK and Docker are not installed in the authoring
-environment, so compilation, shader compilation, emulator launch, APK build and
-container startup could not be executed. Live provider adapters are implemented and
-mocked in tests but were not called against real endpoints. This is a **verification
-gap, not a missing implementation** — the files, logic and tests are all in the repo;
-the remaining step is to run them on the target toolchain using
-`docs/operations/emulator-guide.md` and `docs/operations/deployment-guide.md`.
+client (111 C# files, shaders, 7 SceneBuilder-generated scenes, the event-to-visual
+mapper, environments, input state machine, themes and glyph rasterizer), the PICO
+SDK integration, and the Docker/Temporal deployment configuration. Unity, the PICO
+SDK and Docker are not installed in the authoring environment, so C# compilation,
+shader compilation, emulator launch, APK build and container startup could not be
+executed here; Postgres migrations/RLS and Temporal checks run in the CI
+provisioned-smoke job instead. This is a **verification gap, not a missing
+implementation** — the remaining step is to run them on the target toolchain using
+`docs/operations/emulator-guide.md`, `docs/operations/deployment-guide.md` and the
+[release checklist](../operations/release-checklist.md).
 
 ## Evidence ledger
 

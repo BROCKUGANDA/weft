@@ -23,19 +23,28 @@
 1. TypeScript typecheck across all workspaces.
 2. Test suites across all workspaces and Python pytest.
 3. OpenAPI drift — regenerates from the endpoint table.
-4. Glyph drift — regenerates all 56 assets.
-5. Edge matrix — parses `docs/testing/edge-case-matrix.json` and verifies at least
+4. Glyph drift — regenerates all 56 assets and asserts the generated markup is inert
+   (no script elements, event handlers, or hrefs).
+5. Vocabulary parity — TS/Python identifier, enum, error-code and HTTP-status
+   mirrors must agree (`scripts/check-vocabulary-parity.mjs`).
+6. Edge matrix — parses `docs/testing/edge-case-matrix.json` and verifies at least
    210 unique case ids.
-6. YAML syntax of all configuration files.
-7. Unity project structure and C# delimiter/newline lint (not a Unity build).
-8. Live service probe (SKIP when nothing listens on 4000/4001/5432/6379).
+7. YAML syntax of all configuration files.
+8. Unity project structure (including the README contradiction guard) and C#
+   delimiter/newline lint (not a Unity build).
+9. Live service probe (SKIP when nothing listens on 4000/4001/5432/6379).
 
-CI runs the same checks with `--strict`: contract/glyph drift fails hard; live
-service probes are skipped. Docker images are built in a separate job.
+`node scripts/verify.mjs --strict` turns every SKIP into a failure except the
+live-services probe. CI (`.github/workflows/ci.yml`) runs dedicated jobs rather
+than one sweep: lint/typecheck, unit tests, Python tests, OpenAPI/glyph/edge-matrix/
+vocabulary drift checks, a studio job, security audits, Docker image builds, and a
+provisioned-smoke job (Postgres + Temporal services applying migrations and running
+the RLS/Temporal smokes). Per-check results with dates live in
+[`docs/operations/verification-ledger.md`](../operations/verification-ledger.md).
 
 ## Edge-case matrix
 
-`docs/testing/edge-case-matrix.json` contains **219** cases across 11 categories:
+`docs/testing/edge-case-matrix.json` contains **229** cases across 11 categories:
 mission handling, workflow graph, agents, connectors, execution, AI safety, spatial
 experience, web console, collaboration, security and recovery. Each case has an id,
 description, preconditions, steps, expected behaviour, recovery, severity, automation
@@ -65,7 +74,9 @@ cleanly otherwise:
 - `npm run smoke:rls` — PostgreSQL tenant isolation and append-only checks.
 - `npm run smoke:temporal` — Temporal server reachability and namespace.
 - `npm run smoke:provider` — one live model call, provider-reported usage and
-  versioned cost accounting (requires `OPENAI_API_KEY` or an enabled provider).
+  versioned cost accounting (requires the provider's env credential, e.g.
+  `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`, with the provider
+  enabled or `--allow-disabled`).
 
 ## Failure evidence
 

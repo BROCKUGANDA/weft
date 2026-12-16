@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('approval inbox lists requests and a reviewer decision binds to the fingerprint', async ({ page }) => {
-  await page.getByRole('link', { name: 'Approvals' }).click();
+  await page.getByRole('link', { name: 'Approvals', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Approval inbox' })).toBeVisible();
   await expect(page.getByText('Query plant telemetry for the incident window')).toBeVisible();
 

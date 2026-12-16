@@ -18,7 +18,7 @@ test('run detail shows the live event stream and run facts', async ({ page }) =>
 
   // The event stream renders sequenced envelopes with type + timestamp.
   await expect(page.getByTestId('event-stream')).toBeVisible();
-  await expect(page.getByText('#1')).toBeVisible();
+  await expect(page.getByText('#1', { exact: true })).toBeVisible();
   await expect(page.getByText('run.created')).toBeVisible();
   await expect(page.getByText('agent.started')).toBeVisible();
 

@@ -43,11 +43,13 @@ export default function AgentDetailPage({ params }: { params: Promise<{ id: stri
           />
         }
       >
-        {agent.data ? (
+        {agent.data && versions.data ? (
           <ErrorBoundary sectionName="Agent editor">
-            <AgentEditorTabs agent={agent.data} versions={versions.data?.data} />
+            <AgentEditorTabs agent={agent.data} versions={versions.data.data} />
           </ErrorBoundary>
         ) : (
+          // Wait for BOTH queries: mounting the editor with versions still
+          // loading seeded it from defaultConfig and crashed on parse.
           <SkeletonRows />
         )}
       </DataBoundary>

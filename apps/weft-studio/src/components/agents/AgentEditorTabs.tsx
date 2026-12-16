@@ -51,9 +51,14 @@ export function AgentEditorTabs({ agent, versions }: { agent: Agent; versions?: 
 
   const latest = versions?.[0];
   const [tab, setTab] = useState('identity');
-  const [draft, setDraft] = useState<AgentDraft>(
-    () => agentConfigSchema.parse(latest?.config ?? defaultConfig(agent)) as unknown as AgentConfig,
-  );
+  // Seed from the latest stored config when it validates; otherwise seed the
+  // raw stored/default shape so the form renders and per-field validation
+  // (on Validate/Save) reports what is missing — never crash to the boundary.
+  const [draft, setDraft] = useState<AgentDraft>(() => {
+    const candidate = latest?.config ?? defaultConfig(agent);
+    const parsed = agentConfigSchema.safeParse(candidate);
+    return (parsed.success ? parsed.data : candidate) as unknown as AgentConfig;
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const saveDraft = useSaveAgentDraft(agent.id);
