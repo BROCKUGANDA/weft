@@ -176,7 +176,7 @@ export default function ContextPage() {
               <p className="mt-3 type-body-small text-text-tertiary">
                 Could not load documents{documents.error instanceof Error ? `: ${documents.error.message}` : ''}.
               </p>
-            ) : (documents.data?.data.length ?? 0) === 0 ? (
+            ) : (documents.data?.data?.length ?? 0) === 0 ? (
               <p className="mt-3 type-body-small text-text-tertiary">No documents indexed in this source yet.</p>
             ) : (
               <ul className="mt-3 flex flex-col gap-2">

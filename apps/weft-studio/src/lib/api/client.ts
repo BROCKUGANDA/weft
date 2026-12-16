@@ -205,9 +205,18 @@ export async function apiData<T>(call: ApiCall, body?: unknown): Promise<T> {
   return result.data;
 }
 
-/** Unwraps a paginated envelope (data + page metadata). */
+/** Returns a paginated envelope (data + page metadata).
+ * The canonical paged() body is `{ data: items, page }` at the TOP level
+ * (correlationId alongside) — there is no outer ApiSuccess wrapper to
+ * unwrap, so apiData would strip `page` and hand back the bare array. */
 export async function apiPage<T>(call: ApiCall, body?: unknown): Promise<Paginated<T>> {
-  return apiData<Paginated<T>>(call, body);
+  const body_ = await apiRequest<Paginated<T>>(call, body);
+  const raw = body_ as unknown as Paginated<T>;
+  // Defensive: also accept a double-wrapped envelope ({data:{data,page}}).
+  if (!Array.isArray(raw.data) && raw.data && typeof raw.data === 'object' && 'data' in raw.data) {
+    return raw.data as Paginated<T>;
+  }
+  return { data: raw.data, page: raw.page };
 }
 
 /** Raw payload bodies (run payload inspector) bypass the list envelopes. */

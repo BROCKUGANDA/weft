@@ -15,6 +15,11 @@ const ORG = id('org', 1);
 const WS = id('wsp', 10);
 
 function envelope(data: unknown) {
+  // Paginated payloads use the canonical top-level paged() shape
+  // ({data, page, correlationId}); everything else uses the ApiSuccess
+  // wrapper ({data, correlationId}).
+  const isPaged =
+    typeof data === 'object' && data !== null && 'page' in data && 'data' in data;
   return {
     status: 200,
     contentType: 'application/json',
@@ -27,7 +32,7 @@ function envelope(data: unknown) {
       'Access-Control-Expose-Headers': 'X-Weft-Fixture, X-Correlation-Id',
       'Access-Control-Allow-Origin': '*',
     },
-    body: JSON.stringify({ data, correlationId: 'e2e_fixture' }),
+    body: JSON.stringify(isPaged ? { ...(data as object), correlationId: 'e2e_fixture' } : { data, correlationId: 'e2e_fixture' }),
   };
 }
 

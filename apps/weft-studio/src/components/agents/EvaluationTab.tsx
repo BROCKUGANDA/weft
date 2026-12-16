@@ -30,7 +30,7 @@ export function EvaluationTab({ agentId, agentVersionId }: { agentId: string; ag
         </h3>
         {suites.isPending ? (
           <p className="type-body-small text-text-tertiary">Loading suites…</p>
-        ) : (suites.data?.data.length ?? 0) === 0 ? (
+        ) : (suites.data?.data?.length ?? 0) === 0 ? (
           <EmptyState
             glyph="navigation/arena"
             title="No evaluation suites yet"

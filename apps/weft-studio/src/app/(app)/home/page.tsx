@@ -62,14 +62,14 @@ export default function WorkspaceHomePage() {
         <SummaryCard
           glyph="navigation/loom"
           label="Missions"
-          value={String(missions.data?.data.length ?? 0)}
+          value={String(missions.data?.data?.length ?? 0)}
           detail={missions.data?.data[0]?.objective ? `Latest: ${missions.data.data[0].objective.slice(0, 42)}…` : 'None composed'}
           href="/missions"
         />
         <SummaryCard
           glyph="agents/research"
           label="Agents"
-          value={String(agents.data?.data.length ?? 0)}
+          value={String(agents.data?.data?.length ?? 0)}
           detail={
             (agents.data?.data ?? []).filter((a) => a.lifecycleState === 'published').length +
             ' published'

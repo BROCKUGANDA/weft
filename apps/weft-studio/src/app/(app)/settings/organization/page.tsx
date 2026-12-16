@@ -91,7 +91,7 @@ export default function OrganizationSettingsPage() {
               <CardHeader
                 title="Members"
                 glyph="agents/synthesis"
-                subtitle={`${members.data?.data.length ?? 0} members`}
+                subtitle={`${members.data?.data?.length ?? 0} members`}
               />
               <CardBody>
                 <DataBoundary
