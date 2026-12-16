@@ -152,6 +152,8 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: "4000"
+      # core-api builds to dist/src/main.js (rootDir is the service root).
+      WEFT_START_COMMAND: node services/core-api/dist/src/main.js
       DATABASE_URL: ${DATABASE_URL:-postgresql://weft:weft_dev_password@postgres:5432/weft}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-temporal:7233}
@@ -260,6 +262,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: "4001"
+      WEFT_START_COMMAND: node services/realtime-gateway/dist/server.js
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       CORE_API_URL: ${CORE_API_URL:-http://core-api:4000/api/v1}
       WEFT_WS_PATH: /api/v1/stream
