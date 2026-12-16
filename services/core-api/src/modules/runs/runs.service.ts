@@ -265,9 +265,11 @@ export class RunsService {
       // a run left waiting_for_approval then has a durable checkpoint but
       // no live record. Rehydrate it under the SAME run id from the
       // latest checkpoint (seeded outputs; the gate re-polls approvals).
+      let rehydrateMessage: string | null = null;
       const rehydrated =
         input.action === 'resume'
           ? await this.rehydrateFromCheckpoint(run, correlationId).catch(async (rehydrateError) => {
+              rehydrateMessage = rehydrateError instanceof Error ? rehydrateError.message : String(rehydrateError);
               await this.audit
                 .append(run.organizationId, {
                   actorId: tenant.userId,
@@ -276,15 +278,20 @@ export class RunsService {
                   targetType: 'run',
                   targetId: runId,
                   outcome: 'failure',
-                  metadata: {
-                    message: rehydrateError instanceof Error ? rehydrateError.message : String(rehydrateError),
-                  },
+                  metadata: { message: rehydrateMessage },
                 }, correlationId)
                 .catch(() => undefined);
               return null;
             })
           : null;
-      if (!rehydrated) throw this.mapRunnerError(error, runId);
+      if (!rehydrated) {
+        // Surface the rehydration cause: masking it as "unknown run" hid
+        // real start failures behind the 409 above.
+        if (rehydrateMessage !== null) {
+          throw WeftException.internal(`Run rehydration failed: ${rehydrateMessage}`);
+        }
+        throw this.mapRunnerError(error, runId);
+      }
       snapshotState = rehydrated;
     }
     const patch: Partial<WorkflowRunRecord> = { state: snapshotState };
