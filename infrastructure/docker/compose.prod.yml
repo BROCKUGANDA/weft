@@ -14,10 +14,13 @@
 # are additionally bound to loopback for pre-cutover verification, exactly
 # like the other projects on this host. Data services publish nothing.
 #
-# Auth is DARK in this configuration: no WEFT_DEV_AUTH, and the OIDC issuer
-# points at auth.aiazimara.com (not yet provisioned), so core-api boots
-# fail-closed and sign-in cannot succeed until a real IdP is wired
+# Auth is DARK by default: no WEFT_DEV_AUTH, and the OIDC issuer points at
+# auth.aiazimara.com (not yet provisioned), so core-api boots fail-closed
+# and sign-in cannot succeed until a real IdP is wired
 # (set WEFT_OIDC_ISSUER/WEFT_OIDC_CLIENT_ID/secret in .env then redeploy).
+# TESTING ONLY: WEFT_DEV_AUTH=true + WEFT_NODE_ENV=development in the host
+# .env enables deterministic dev sign-in (any email, password ignored) —
+# never on a deployment holding real user data.
 
 services:
   postgres:
@@ -30,7 +33,11 @@ services:
 
   core-api:
     environment:
-      NODE_ENV: production
+      # NODE_ENV is overridable because dev-auth (below) is refused under
+      # `production` by the server itself; test deployments set
+      # WEFT_NODE_ENV=development + WEFT_DEV_AUTH=true in the host .env.
+      NODE_ENV: ${WEFT_NODE_ENV:-production}
+      WEFT_DEV_AUTH: ${WEFT_DEV_AUTH:-false}
       DATA_DRIVER: postgres
       # Container-name hosts, NOT the postgres/redis aliases: core-api also
       # joins the shared `coolify` network where those aliases belong to
