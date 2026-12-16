@@ -10,11 +10,15 @@
 # from the single lockfile, mirroring Dockerfile.node-service.
 
 ARG NODE_VERSION=22
+# Baked into the client bundle at build time (NEXT_PUBLIC_* vars are inlined
+# by Next.js), so production builds must pass the public API origin here.
+ARG NEXT_PUBLIC_WEFT_API_BASE=""
 
 FROM node:${NODE_VERSION}-bookworm-slim AS deps
 WORKDIR /app
 ENV NODE_ENV=production \
-    NEXT_TELEMETRY_DISABLED=1
+    NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_WEFT_API_BASE=${NEXT_PUBLIC_WEFT_API_BASE}
 COPY package.json package-lock.json ./
 COPY packages ./packages
 COPY services ./services

@@ -1,0 +1,93 @@
+# Production overrides — shared Hetzner host (hetzner-hermes / Coolify).
+#
+# Usage (on the host, from the repo clone):
+#   docker compose -f infrastructure/docker/docker-compose.yml \
+#                  -f infrastructure/docker/compose.prod.yml \
+#                  up -d postgres redis core-api agent-runtime realtime-gateway weft-studio
+#
+# Secrets are interpolated from infrastructure/docker/.env (untracked,
+# generated on the host by scripts/deploy-vps.sh --init-env). Nothing
+# secret-shaped belongs in this file.
+#
+# Public edge: the host's Coolify Traefik owns :80/:443 and routes by the
+# labels below (network `coolify`, certresolver `letsencrypt`). App ports
+# are additionally bound to loopback for pre-cutover verification, exactly
+# like the other projects on this host. Data services publish nothing.
+#
+# Auth is DARK in this configuration: no WEFT_DEV_AUTH, and the OIDC issuer
+# points at auth.aiazimara.com (not yet provisioned), so core-api boots
+# fail-closed and sign-in cannot succeed until a real IdP is wired
+# (set WEFT_OIDC_ISSUER/WEFT_OIDC_CLIENT_ID/secret in .env then redeploy).
+
+services:
+  postgres:
+    ports: !override []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+
+  redis:
+    ports: !override []
+
+  core-api:
+    environment:
+      NODE_ENV: production
+      DATA_DRIVER: postgres
+      DATABASE_URL: postgresql://weft:${POSTGRES_PASSWORD}@postgres:5432/weft
+      REDIS_URL: redis://redis:6379/0
+      # In-memory workflow runner (Temporal is optional; set TEMPORAL_ADDRESS
+      # here and in .env work to switch core-api to the Temporal runner).
+      TEMPORAL_ADDRESS: ""
+      AGENT_RUNTIME_URL: http://agent-runtime:8000
+      WEFT_JWT_SECRET: ${WEFT_JWT_SECRET:?WEFT_JWT_SECRET is required}
+      WEFT_BUNDLE_SECRET: ${WEFT_BUNDLE_SECRET:?WEFT_BUNDLE_SECRET is required}
+      WEFT_AGENT_RUNTIME_SERVICE_TOKEN: ${WEFT_SERVICE_TOKEN:?WEFT_SERVICE_TOKEN is required}
+      WEFT_OIDC_ISSUER: ${WEFT_OIDC_ISSUER:-https://auth.aiazimara.com}
+      WEFT_OIDC_CLIENT_ID: ${WEFT_OIDC_CLIENT_ID:-weft}
+      WEFT_CORS_ORIGINS: https://weft.aiazimara.com
+    ports: !override ["127.0.0.1:4100:4000"]
+    networks: [weft-edge, weft-data, coolify]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.routers.weft-api.entrypoints: https
+      traefik.http.routers.weft-api.rule: Host(`api.aiazimara.com`)
+      traefik.http.routers.weft-api.service: weft-api
+      traefik.http.routers.weft-api.tls.certresolver: letsencrypt
+      traefik.http.services.weft-api.loadbalancer.server.port: "4000"
+
+  agent-runtime:
+    environment:
+      WEFT_SERVICE_TOKEN: ${WEFT_SERVICE_TOKEN:?WEFT_SERVICE_TOKEN is required}
+    ports: !override []
+
+  realtime-gateway:
+    environment:
+      NODE_ENV: production
+      # Empty principals map = deny-all (fail-closed standalone gateway).
+      WEFT_GATEWAY_TOKEN_PRINCIPALS: ${WEFT_GATEWAY_TOKEN_PRINCIPALS:-{}}
+    ports: !override ["127.0.0.1:4101:4001"]
+
+  weft-studio:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.studio
+      args:
+        SERVICE_PORT: "3000"
+        NEXT_PUBLIC_WEFT_API_BASE: https://api.aiazimara.com/api/v1
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    ports: !override ["127.0.0.1:3102:3000"]
+    networks: [weft-edge, coolify]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.routers.weft.entrypoints: https
+      traefik.http.routers.weft.rule: Host(`weft.aiazimara.com`)
+      traefik.http.routers.weft.service: weft
+      traefik.http.routers.weft.tls.certresolver: letsencrypt
+      traefik.http.services.weft.loadbalancer.server.port: "3000"
+
+networks:
+  coolify:
+    external: true
