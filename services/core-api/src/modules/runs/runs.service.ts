@@ -261,7 +261,16 @@ export class RunsService {
       const snapshot = await this.runner.control(runId, input.action, { reason: input.reason });
       snapshotState = snapshot.state;
     } catch (error) {
-      throw this.mapRunnerError(error, runId);
+      // The in-memory runner loses its registry across core-api restarts:
+      // a run left waiting_for_approval then has a durable checkpoint but
+      // no live record. Rehydrate it under the SAME run id from the
+      // latest checkpoint (seeded outputs; the gate re-polls approvals).
+      const rehydrated =
+        input.action === 'resume'
+          ? await this.rehydrateFromCheckpoint(run, correlationId).catch(() => null)
+          : null;
+      if (!rehydrated) throw this.mapRunnerError(error, runId);
+      snapshotState = rehydrated;
     }
     const patch: Partial<WorkflowRunRecord> = { state: snapshotState };
     if (isTerminalRunState(snapshotState)) {
@@ -448,6 +457,35 @@ export class RunsService {
       metadata: { branchFromRunId: runId, checkpointId: checkpoint.id },
     }, correlationId);
     return (await this.repository.findRun(branchRunId, tenant.organizationId)) ?? branch;
+  }
+
+  /**
+   * Re-registers an orphaned run (process restarted while it waited) from
+   * its latest durable checkpoint, under the same run id. Returns the
+   * runner's immediate snapshot state, or null when no checkpoint exists.
+   * Note: runner.start re-emits run.created for the rehydrated execution.
+   */
+  private async rehydrateFromCheckpoint(run: WorkflowRunRecord, correlationId: string): Promise<RunState | null> {
+    const checkpoint = await this.resolveCheckpointData(run, undefined);
+    if (!checkpoint) return null;
+    const policy = await this.authorization.activePolicy(run.organizationId);
+    const handle = await this.runner.start({
+      runId: run.id as never,
+      workflowVersionId: run.workflowVersionId,
+      organizationId: run.organizationId as never,
+      workspaceId: run.workspaceId,
+      missionId: (run.missionId || undefined) as never,
+      mode: run.mode,
+      inputs: checkpoint.inputs,
+      createdBy: 'core-api:rehydrate',
+      correlationId: correlationId as never,
+      seedCompletedOutputs: checkpoint.completedOutputs,
+      branchedFromCheckpointId: checkpoint.id,
+      budget: { maxCostUsd: policy.budget.perRunUsd, warnAtPercent: 80, maxTokens: 1_000_000 },
+    });
+    this.handles.set(run.id, handle);
+    this.subscribeFinalize(run.id, run.organizationId, handle);
+    return handle.snapshot().state;
   }
 
   /** Resolves checkpoint data from the durable store, falling back to legacy run checkpoints. */
