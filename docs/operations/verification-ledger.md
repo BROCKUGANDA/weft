@@ -383,3 +383,39 @@ Substitutions recorded:
 | weft-spatial (Unity/PICO) | STRUCTURE PASS / SKIP-BLOCKED (build) | `check-unity-structure` PASS incl. contradiction guard; no editor, SDK tarball, emulator or `packages-lock.json` on this host |
 | Docker/provisioned stack | SKIP-BLOCKED (local) / defined (CI) | No Docker here; CI `provisioned-smoke` job applies migrations + RLS/Temporal smokes on GitHub runners |
 | CI/release workflows | PASS (static) | YAML parses; jobs present; cosign/SBOM/studio-image wired — first GitHub execution still pending |
+
+## Post-plan deployment — public GitHub + Hetzner (2026-12-16)
+
+- Public repository: https://github.com/BROCKUGANDA/weft (created empty via
+  API, `master` pushed; subsequent fixes pushed same day).
+- Deployed to the shared Hetzner host `hetzner-hermes` (135.181.83.101,
+  Coolify) as compose project `weft` (`compose.prod.yml`): postgres +
+  redis (internal only), core-api (Postgres driver, migrations 0001–0004
+  applied), agent-runtime (service-token auth), realtime-gateway
+  (deny-all principals), studio (production build with public API base
+  baked in). Public edge is the host's Coolify Traefik via `traefik.*`
+  labels on the `coolify` network.
+- DNS (Cloudflare zone `aiazimara.com`): `weft` + `api` A records →
+  135.181.83.101, DNS-only. Proxied was tried first; Cloudflare's proxy
+  returns 403 for `/.well-known/acme-challenge/*`, breaking Let's Encrypt
+  HTTP-01 (error 526) — DNS-only lets Traefik issue and renew directly.
+- Auth is dark by configuration: no dev-auth, OIDC issuer placeholder
+  (`auth.aiazimara.com`, not provisioned), so sign-in fails closed until a
+  real IdP is wired (see deployment guide).
+- Docker build defects found and fixed en route (all pushed): devDeps
+  skipped under `NODE_ENV=production` in build stages (typescript
+  missing); workspace `dist/` absent in fresh clones; Windows-generated
+  lockfile missing the linux-x64 lightningcss binary; node-service build
+  stage compiling the Next.js studio; per-service start commands
+  (`dist/src/main.js`); agent-runtime config dir env for installed
+  layout; `postgres`/`redis` DNS aliases colliding with Coolify's own
+  services on the shared network (now container-name hosts).
+- Postgres password rotated once after a config dump printed it; the
+  replacement lives only in the host `.env`.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| public studio | `curl -I https://weft.aiazimara.com/` | PASS | HTTP 200, valid Let's Encrypt cert |
+| public api health | `curl https://api.aiazimara.com/api/v1/platform/health` | PASS | 200; database postgres connected; auth dark (`devAuthEnabled:false`) |
+| sign-in page serves | `curl -I https://weft.aiazimara.com/signin` | PASS | 200 (submit fails closed until OIDC is configured) |
+| containers | `docker compose ps` on host | PASS | postgres/redis/core-api/agent-runtime/gateway/studio up (core-api + studio healthy) |
