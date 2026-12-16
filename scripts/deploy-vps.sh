@@ -37,6 +37,7 @@ if [[ "${1:-}" == "--init-env" ]]; then
     echo "# WEFT_OIDC_CLIENT_SECRET="
   } > "$ENV_FILE"
   echo "Wrote $ENV_FILE (chmod 600 via umask)."
+  exit 0
 fi
 
 if [[ ! -f "$ENV_FILE" ]]; then

@@ -21,7 +21,9 @@ COPY package.json package-lock.json ./
 COPY packages ./packages
 COPY services ./services
 COPY apps ./apps
-RUN npm ci --ignore-scripts --no-audit --no-fund
+# --include=dev: NODE_ENV=production would otherwise skip typescript and
+# every other build-time devDependency this stage needs.
+RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund
 
 FROM deps AS build
 COPY tsconfig.base.json ./
