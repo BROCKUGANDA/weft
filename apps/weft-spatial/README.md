@@ -178,8 +178,9 @@ standing layouts, haptic + caption for every audio cue (`Haptics`,
   assets.
 - `Assets/StreamingAssets/glyph-manifest.json` mirrors
   `packages/glyph-assets/assets/manifest.json` (53 glyphs + emblem/monogram).
-  SVG sources ship under `Assets/Art/glyphs/**` and `Assets/Art/brand/**`,
-  copied from `@weft/glyph-assets` (original to WEFT — no third-party icon
+  SVG sources ship under `Assets/StreamingAssets/glyphs/**` (the single
+  in-project copy; canonical originals live in `@weft/glyph-assets`),
+  synced from `@weft/glyph-assets` (original to WEFT — no third-party icon
   set). `GlyphSprite` rasterizes the stroke-only SVG subset at runtime into
   sprites/texels via a dependency-free vector rasterizer (no SVG-importer
   package needed); `WeftGlyphImporterWindow` can pre-bake atlases for build.

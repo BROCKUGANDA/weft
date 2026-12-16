@@ -6,8 +6,8 @@ using UnityEngine;
 namespace Weft.UI
 {
     /// <summary>
-    /// Loads the glyph manifest + SVG sources (Assets/Art/glyphs/**, verbatim
-    /// copies from @weft/glyph-assets) and rasterizes them on demand into
+    /// Loads the glyph manifest + SVG sources (Assets/StreamingAssets/glyphs/**,
+    /// synced from @weft/glyph-assets) and rasterizes them on demand into
     /// sprites via the dependency-free stroke rasterizer. Cache is keyed by
     /// (glyph, resolution); textures are generated at most once per key.
     /// </summary>

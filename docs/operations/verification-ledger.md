@@ -242,3 +242,47 @@ Substitutions recorded:
 | docker stack | `docker --version` | SKIP-BLOCKED | Docker absent on this host; migrations/seed deferred to a provisioned host |
 | rls smoke | `node scripts/smoke/rls-smoke.mjs` | SKIP | DATABASE_URL is not set |
 | temporal smoke | `node scripts/smoke/temporal-smoke.mjs` | SKIP | No server at localhost:7233 |
+
+## Phase 7 — Unity + PICO APK (2026-12-15)
+
+- PICO SDK promotion (`com.picoxr.sdk`) remains **BLOCKED**: the SDK is held
+  in `weftPendingDependencies` as `file:vendor/picoxr-sdk-RELEASE-TO-CONFIRM.tgz`
+  per `apps/weft-spatial/README.md` §3 — no vendor tarball is present, no
+  Unity editor is installed (`/c/Program Files/Unity/Hub/Editor/` is empty),
+  and promotion requires human verification against
+  https://developer.picoxr.com/resources/?platform=unity. Nothing was faked.
+- First-open setup menus already exist (`Weft/Setup/*` in
+  `WeftProjectSetup.cs`, including `Verify PICO SDK`); scenes are generated
+  by `SceneBuilder` on first open by design (no authored `.unity` YAML is
+  committed). `Packages/packages-lock.json` cannot be generated without the
+  editor — **SKIP-BLOCKED** until a Unity 6 editor is provisioned.
+- APK compile loop **SKIP-BLOCKED**: no Unity editor and no `dotnet`/`csc`
+  on this host, so neither the editor build nor a standalone C# compile is
+  possible here. EditMode/PlayMode tests and emulator evidence likewise
+  require the editor (**SKIP-BLOCKED**); the offline structural check below
+  is the available evidence.
+- Code polish landed:
+  - Glyph dedupe: the committed `Assets/Art/glyphs/**` mirror (55 SVGs,
+    byte-identical to the streaming copy, referenced by no runtime code)
+    was deleted; `WeftGlyphImporterWindow` now syncs only
+    `Assets/StreamingAssets/glyphs/**`. Stale path references in
+    `GlyphSprite.cs` docs and the spatial README were corrected. (The
+    opt-in PNG bake still targets `Assets/Art/glyphs/baked/` as generated
+    editor output.)
+  - PICO CLI is now real: `FindPicoCli()` resolves `WEFT_PICO_CLI` or
+    `pico` on PATH (probed like the existing adb lookup);
+    `PicoCliInvocation()` logs a plain not-found error and runs nothing
+    when absent, otherwise runs `pico build --platform android` with all
+    output captured to `Library/Logs/Weft/build.log`. The menu label stays
+    RELEASE-TO-CONFIRM until a verified run is recorded.
+  - Token importer paths verified against the canonical
+    `packages/design-tokens/src/tokens.json`; runtime `Debug.Log` sites are
+    confined to the prefixed `[boot]` diagnostic sink and failure paths.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| unity structure | `node scripts/check-unity-structure.mjs` | PASS | Unity 6 declared; 27 packages; 7 scenes via SceneBuilder; 111 C# files; explicitly not an APK build |
+| pico sdk promotion | manifest `weftPendingDependencies` vs vendor/editor presence | SKIP-BLOCKED | No vendor tarball, no Unity editor; human verification required (§3) |
+| packages lockfile | `apps/weft-spatial/Packages/packages-lock.json` | SKIP-BLOCKED | Generated only by a Unity editor first open |
+| apk build | `Weft/Build/Build APK` (editor) | SKIP-BLOCKED | No Unity editor / dotnet / csc on this host |
+| unity tests + emulator | EditMode/PlayMode + PICO emulator | SKIP-BLOCKED | Require Unity editor and emulator; neither present |

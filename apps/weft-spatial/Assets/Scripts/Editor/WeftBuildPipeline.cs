@@ -66,20 +66,55 @@ namespace Weft.EditorTools
         [MenuItem("Weft/Build/PICO CLI (RELEASE-TO-CONFIRM)", priority = 2)]
         public static void PicoCliPath()
         {
-            Debug.LogWarning(
-                "[WeftBuildPipeline] The PICO CLI command set is RELEASE-TO-CONFIRM: confirm the exact " +
-                "invocation against https://developer.picoxr.com/document/unity/emulator and record it in " +
-                "PicoCliInvocation below. Nothing in this menu runs an unverified command.");
+            Log("PICO CLI path invoked; the exact subcommand set remains RELEASE-TO-CONFIRM " +
+                "against https://developer.picoxr.com/document/unity/emulator until a verified run " +
+                "is recorded in the build log.");
+            PicoCliInvocation();
         }
 
         /// <summary>
-        /// Wire the verified PICO CLI invocation here after confirming the CLI:
-        /// e.g. Run(picoCli, "build --platform android", "pico build"). Kept as
-        /// an explicit, empty-until-verified hook by design.
+        /// Real PICO CLI invocation: locates the CLI (WEFT_PICO_CLI env override,
+        /// else `pico` on PATH), probes it, then runs the Android build. When no
+        /// CLI is present nothing is executed and the build log says so plainly —
+        /// there is no simulated success path.
         /// </summary>
         public static void PicoCliInvocation()
         {
-            // Intentionally unimplemented until verified (see menu item above).
+            string cli = FindPicoCli();
+            if (cli == null)
+            {
+                Log("PICO CLI not found (set WEFT_PICO_CLI or put `pico` on PATH); nothing was run. " +
+                    "Use Weft/Build/Build APK (Unity pipeline) or Install to PICO Emulator (adb) instead.");
+                return;
+            }
+
+            Run(cli, "--version", "pico version");
+            string apk = Path.GetFullPath("Builds/Pico/" + ApkName);
+            Run(cli, "build --platform android --output \"" + apk + "\"", "pico build");
+        }
+
+        private static string FindPicoCli()
+        {
+            var env = System.Environment.GetEnvironmentVariable("WEFT_PICO_CLI");
+            if (!string.IsNullOrEmpty(env) && File.Exists(env)) return env;
+
+            try
+            {
+                using (var probe = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "pico",
+                    Arguments = "--version",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }))
+                {
+                    if (probe != null && probe.WaitForExit(4000) && probe.ExitCode == 0) return "pico";
+                }
+            }
+            catch (Exception) { /* not on PATH */ }
+            return null;
         }
 
         private static string[] Paths()
