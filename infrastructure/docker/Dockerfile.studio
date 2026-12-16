@@ -29,6 +29,11 @@ RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund
 
 FROM deps AS build
 COPY tsconfig.base.json ./
+# Workspace packages resolve via dist/ at runtime (main field), which a
+# fresh clone does not have — build them before the Next.js build.
+RUN for p in @weft/shared-types @weft/validation-schemas @weft/api-contracts @weft/design-tokens @weft/event-protocol @weft/glyph-assets; do \
+      npm run build -w "$p" --if-present || exit 1; \
+    done
 RUN npm run build -w @weft/weft-studio
 
 FROM deps AS prod-deps
