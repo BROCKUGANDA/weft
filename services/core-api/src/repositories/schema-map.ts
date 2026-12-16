@@ -13,7 +13,7 @@ export const SCALAR_COLUMNS: Record<string, readonly string[]> = {
   permissions: ['roleId', 'resource'],
   workspaces: ['name', 'createdBy', 'revision'],
   missions: ['workspaceId', 'ownerId', 'state'],
-  mission_versions: ['missionId', 'version', 'spec', 'createdBy'],
+  mission_versions: ['missionId', 'version', 'spec', 'contentHash', 'createdBy'],
   mission_plans: ['missionId', 'workspaceId', 'stage', 'stageIndex'],
   mission_templates: ['name', 'category', 'version', 'published', 'createdBy'],
   agents: ['workspaceId', 'name', 'role', 'lifecycleState', 'currentVersionId', 'createdBy', 'clonedFromAgentId', 'clonedFromVersionId'],

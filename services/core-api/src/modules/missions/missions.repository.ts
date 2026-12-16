@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { MissionPlanStage, MissionPlanProgress } from '@weft/shared-types';
 import { MISSION_PLAN_STAGES } from '@weft/shared-types';
@@ -35,6 +36,7 @@ export interface MissionVersionRecord {
   organizationId: string;
   missionId: string;
   version: number;
+  contentHash?: string;
   createdBy: string;
   createdAt: string;
   spec: Pick<
@@ -99,6 +101,9 @@ export class MissionsRepository {
   }
 
   async insertVersion(record: MissionVersionRecord): Promise<MissionVersionRecord> {
+    // content_hash is NOT NULL in the physical schema (0001); derive it from
+    // the spec here so every caller stays correct on Postgres too.
+    record.contentHash ??= createHash('sha256').update(JSON.stringify(record.spec)).digest('hex');
     await this.store.put('mission_versions', record);
     return record;
   }
