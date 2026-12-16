@@ -27,7 +27,12 @@ RUN npm ci --include=dev --ignore-scripts --no-audit --no-fund
 
 FROM deps AS build
 COPY tsconfig.base.json ./
-RUN npm run build --if-present
+# Build workspace packages (dist/ entrypoints) and services, but NOT the
+# Next.js studio app — a node-service image never needs it, and building it
+# here failed on CSS/native deps irrelevant to API services.
+RUN for d in packages/* services/*; do \
+      npm run build -w "$d" --if-present || exit 1; \
+    done
 
 FROM node:${NODE_VERSION}-bookworm-slim AS prod-deps
 WORKDIR /app
