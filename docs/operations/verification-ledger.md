@@ -421,6 +421,40 @@ Substitutions recorded:
 | containers | `docker compose ps` on host | PASS | postgres/redis/core-api/agent-runtime/gateway/studio up (core-api + studio healthy) |
 | live dev sign-in flow | curl POST /auth/sessions → /auth/me → workspaces → INCIDENT WEAVE run → approve → resume | PASS | 201/200s; run completed seq 1–29 continuous (rehydrated after restart) |
 
+## Post-plan product additions — billing/trial, favicon, license (2026-12-16)
+
+- **Trial + monetization**: new `billing` contract group and module.
+  `billing_accounts` (migration 0007, tenant RLS) holds plan/status/trial
+  end/period end. A 7-day trial is created lazily (`WEFT_TRIAL_DAYS`,
+  `WEFT_TRIAL_MINUTES` for short demos). After expiry the
+  `BillingAccessGuard` makes the organization read-only (mutations blocked
+  with WEFT-POLICY-001, reads and /billing stay usable) until an owner
+  upgrades. Checkout/verify use Paystack exclusively through
+  `PAYSTACK_SECRET_KEY`; without it checkout returns 503
+  WEFT-PLATFORM-001 and the UI says payments are unconfigured rather than
+  faking a purchase. Verification re-checks the amount with the provider
+  before activating a 30-day Pro plan.
+- Studio `/billing` page (trial countdown, access state, plan card,
+  upgrade, Paystack callback verification) linked from the Govern nav.
+- **Favicon**: `apps/weft-studio/src/app/icon.svg` from the original brand
+  emblem (served at `/icon.svg`, 200).
+- **License**: root LICENSE replaced with standard MIT (was a custom
+  "WEFT Original Work License (MIT-style)" that GitHub cannot detect in
+  the About section); `package.json` license set to MIT.
+- **GitHub APK release**: still SKIP-BLOCKED. The Unity/PICO APK requires
+  a Unity 6 editor, the PICO SDK and the vendor toolchain, none present
+  on this host; no APK exists in the repository and none was fabricated.
+
+| Check | Command | Result | Detail |
+|---|---|---|---|
+| billing spec | `npm test -w @weft/core-api -- billing` | PASS | 4/4: lazy 7-day trial, honest 503 checkout, expiry read-only, verified activation |
+| full core suite | `npm test -w @weft/core-api` | PASS | 8 suites (34 passed, 3 skipped), includes the global-guard change |
+| studio checks | `typecheck` + `npm test -w @weft/weft-studio` | PASS | Typecheck exit 0; 29/29 unit tests |
+| openapi drift | `node scripts/check-openapi.mjs` | PASS | Regenerated (88 paths, 111 operations) and matches the endpoint table |
+| live billing (public) | `GET /billing`, `POST /billing/checkout` with dev-auth token | PASS | 200 trialing 7 days access=true provider=unconfigured; checkout 503 WEFT-PLATFORM-001 |
+| studio billing + icon | `curl` loopback 3102 | PASS | `/billing` 200, `/icon.svg` 200 after redeploy |
+| APK release asset | Unity build on a PICO-capable machine | SKIP-BLOCKED | No Unity editor/PICO SDK here; not fabricated |
+
 ## Post-plan hardening — first live Postgres exercises (2026-12-16)
 
 Enabling dev-auth for live testing exercised Postgres write paths the
