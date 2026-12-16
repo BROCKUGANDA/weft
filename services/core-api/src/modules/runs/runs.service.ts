@@ -267,7 +267,22 @@ export class RunsService {
       // latest checkpoint (seeded outputs; the gate re-polls approvals).
       const rehydrated =
         input.action === 'resume'
-          ? await this.rehydrateFromCheckpoint(run, correlationId).catch(() => null)
+          ? await this.rehydrateFromCheckpoint(run, correlationId).catch(async (rehydrateError) => {
+              await this.audit
+                .append(run.organizationId, {
+                  actorId: tenant.userId,
+                  actorType: 'user',
+                  action: 'run.rehydrate_failed',
+                  targetType: 'run',
+                  targetId: runId,
+                  outcome: 'failure',
+                  metadata: {
+                    message: rehydrateError instanceof Error ? rehydrateError.message : String(rehydrateError),
+                  },
+                }, correlationId)
+                .catch(() => undefined);
+              return null;
+            })
           : null;
       if (!rehydrated) throw this.mapRunnerError(error, runId);
       snapshotState = rehydrated;
