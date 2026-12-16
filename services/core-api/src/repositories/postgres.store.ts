@@ -92,7 +92,7 @@ export class PostgresStore implements TenantStore {
 
   /** Effective tenant scope: global tables are always unscoped. */
   private scopeFor(table: string, organizationId?: string): string {
-    return this.hasTenantColumns(table) ? '*' : (organizationId ?? '*');
+    return this.hasTenantColumns(table) ? (organizationId ?? '*') : '*';
   }
 
   async put<T extends { id: string }>(table: string, record: T): Promise<void> {
