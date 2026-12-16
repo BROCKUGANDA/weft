@@ -90,6 +90,11 @@ export class PostgresStore implements TenantStore {
     return !GLOBAL_TABLES.includes(table);
   }
 
+  /** Effective tenant scope: global tables are always unscoped. */
+  private scopeFor(table: string, organizationId?: string): string {
+    return this.hasTenantColumns(table) ? '*' : (organizationId ?? '*');
+  }
+
   async put<T extends { id: string }>(table: string, record: T): Promise<void> {
     const { columns, values, data } = this.toParams(table, record as Record<string, unknown>);
     const tenant = this.hasTenantColumns(table);
@@ -131,11 +136,11 @@ export class PostgresStore implements TenantStore {
   }
 
   async get<T>(table: string, id: string, organizationId?: string): Promise<T | null> {
-    const scope = organizationId ?? '*';
+    const scope = this.scopeFor(table, organizationId);
     return this.withClient(scope, async (client) => {
-      const scoped = organizationId !== undefined && organizationId !== '*';
+      const scoped = scope !== '*';
       const where = scoped ? 'WHERE id = $1 AND organization_id = $2' : 'WHERE id = $1';
-      const params = scoped ? [id, organizationId] : [id];
+      const params = scoped ? [id, scope] : [id];
       const result = await client.query(`SELECT * FROM ${table} ${where}`, params);
       if (result.rowCount === 0) return null;
       return this.splitRow(table, result.rows[0]!) as T;
@@ -149,12 +154,15 @@ export class PostgresStore implements TenantStore {
   async list<T>(table: string, query: ListQuery): Promise<T[]> {
     const clauses: string[] = [];
     const params: unknown[] = [];
-    if (query.organizationId !== '*') {
-      params.push(query.organizationId);
+    const tenant = this.hasTenantColumns(table);
+    const scope = this.scopeFor(table, query.organizationId);
+    if (tenant && scope !== '*') {
+      params.push(scope);
       clauses.push(`organization_id = $${params.length}`);
     }
     for (const [field, value] of Object.entries(query.filters ?? {})) {
       if (value === undefined) continue;
+      if (!tenant && !isScalarColumn(table, field)) continue; // global tables have no data column
       params.push(value);
       clauses.push(
         isScalarColumn(table, field)
@@ -162,7 +170,7 @@ export class PostgresStore implements TenantStore {
           : `data->>${field} = $${params.length}`,
       );
     }
-    if (query.search && query.searchField) {
+    if (query.search && query.searchField && (tenant || isScalarColumn(table, query.searchField))) {
       params.push(`%${query.search.toLowerCase()}%`);
       clauses.push(
         isScalarColumn(table, query.searchField)
@@ -178,7 +186,7 @@ export class PostgresStore implements TenantStore {
     const order = query.order === 'desc' ? 'DESC' : 'ASC';
     params.push(query.limit);
     const sql = `SELECT * FROM ${table} ${clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''} ORDER BY id ${order} LIMIT $${params.length}`;
-    return this.withClient(query.organizationId, async (client) => {
+    return this.withClient(scope, async (client) => {
       const result = await client.query(sql, params);
       return result.rows.map((row) => this.splitRow(table, row)) as T[];
     });
@@ -211,8 +219,8 @@ export class PostgresStore implements TenantStore {
 
   async remove(table: string, id: string, organizationId: string): Promise<boolean> {
     assertAppendOnly(table);
-    return this.withClient(organizationId, async (client) => {
-      const scoped = organizationId !== '*';
+    return this.withClient(this.scopeFor(table, organizationId), async (client) => {
+      const scoped = this.scopeFor(table, organizationId) !== '*';
       const params: unknown[] = scoped ? [id, organizationId] : [id];
       const result = await client.query(
         `DELETE FROM ${table} WHERE id = $1${scoped ? ' AND organization_id = $2' : ''}`,
@@ -223,10 +231,13 @@ export class PostgresStore implements TenantStore {
   }
 
   async count(table: string, organizationId: string): Promise<number> {
-    return this.withClient(organizationId, async (client) => {
-      const result = await client.query(`SELECT COUNT(*)::int AS n FROM ${table} WHERE organization_id = $1`, [
-        organizationId,
-      ]);
+    const scope = this.scopeFor(table, organizationId);
+    return this.withClient(scope, async (client) => {
+      const sql =
+        scope === '*'
+          ? `SELECT COUNT(*)::int AS n FROM ${table}`
+          : `SELECT COUNT(*)::int AS n FROM ${table} WHERE organization_id = $1`;
+      const result = await client.query(sql, scope === '*' ? [] : [scope]);
       return Number(result.rows[0]?.n ?? 0);
     });
   }
