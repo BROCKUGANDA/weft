@@ -26,3 +26,7 @@ Unity/Build/
 *.apk
 *.aab
 .temporal/
+
+# Android local SDK path
+apps/weft-android/local.properties
+apps/weft-android/.gradle/
