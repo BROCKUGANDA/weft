@@ -21,7 +21,7 @@
     "@weft/shared-types": "*",
     "@weft/validation-schemas": "*",
     "ajv": "^6.15.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
